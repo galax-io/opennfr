@@ -18,8 +18,11 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || dirname "$(dirname "$0")")"
 
 fail=0
 section() { printf '\n== %s\n' "$1"; }
-ok()      { printf '  ok    %s\n' "$1"; }
-bad()     { printf '  FAIL  %s\n' "$1"; fail=1; }
+ok() { printf '  ok    %s\n' "$1"; }
+bad() {
+  printf '  FAIL  %s\n' "$1"
+  fail=1
+}
 
 # ---------------------------------------------------------------------------
 section "YAML parses"

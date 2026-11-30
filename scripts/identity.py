@@ -50,32 +50,54 @@ def duplicates(requirement):
 # and without that direction a rule hardened into "every pair collides" passes every probe here.
 # Same argument as SELECTION_RENDERS and PREDICATE_RENDERS, one rule over.
 PROBES = [
-    ({"criteria": [{"aggregation": "rate"}, {"aggregation": "rate"}]},
-     [("criteria", "rate")],
-     "two unnamed criteria sharing an aggregation"),
-
-    ({"criteria": [{"aggregation": "p95"}],
-      "guards": [{"aggregation": "rate"}, {"aggregation": "rate"}]},
-     [("guards", "rate")],
-     "two unnamed guards sharing an aggregation — the corpus holds one guard and can never collide"),
-
-    ({"criteria": [{"name": "peak", "aggregation": "p95"},
-                   {"name": "peak", "aggregation": "max"}]},
-     [("criteria", "peak")],
-     "the `name` arm: colliding names over differing aggregations"),
-
-    ({"criteria": [{"name": "a", "aggregation": "rate"},
-                   {"name": "b", "aggregation": "rate"}]},
-     [],
-     "distinct names over one aggregation — the direction no rejection probe can show"),
-
-    ({"criteria": [{"aggregation": "rate"}, {"name": "rate", "aggregation": "count"}]},
-     [("criteria", "rate")],
-     "a `name` equal to another predicate's aggregation — one namespace, not two"),
-
-    ({"guards": [{"aggregation": "rate"}], "criteria": [{"aggregation": "rate"}]},
-     [],
-     "a guard and a criterion sharing an identity — the exemption the-run-held-up.yaml relies on"),
+    (
+        {"criteria": [{"aggregation": "rate"}, {"aggregation": "rate"}]},
+        [("criteria", "rate")],
+        "two unnamed criteria sharing an aggregation",
+    ),
+    (
+        {
+            "criteria": [{"aggregation": "p95"}],
+            "guards": [{"aggregation": "rate"}, {"aggregation": "rate"}],
+        },
+        [("guards", "rate")],
+        "two unnamed guards sharing an aggregation — the corpus holds one guard and can never collide",
+    ),
+    (
+        {
+            "criteria": [
+                {"name": "peak", "aggregation": "p95"},
+                {"name": "peak", "aggregation": "max"},
+            ]
+        },
+        [("criteria", "peak")],
+        "the `name` arm: colliding names over differing aggregations",
+    ),
+    (
+        {
+            "criteria": [
+                {"name": "a", "aggregation": "rate"},
+                {"name": "b", "aggregation": "rate"},
+            ]
+        },
+        [],
+        "distinct names over one aggregation — the direction no rejection probe can show",
+    ),
+    (
+        {
+            "criteria": [
+                {"aggregation": "rate"},
+                {"name": "rate", "aggregation": "count"},
+            ]
+        },
+        [("criteria", "rate")],
+        "a `name` equal to another predicate's aggregation — one namespace, not two",
+    ),
+    (
+        {"guards": [{"aggregation": "rate"}], "criteria": [{"aggregation": "rate"}]},
+        [],
+        "a guard and a criterion sharing an identity — the exemption the-run-held-up.yaml relies on",
+    ),
 ]
 
 # A pruned probe list reports nothing and reads exactly like a sound one. The floor is EXACT: each
@@ -87,8 +109,10 @@ def selftest():
     """Every probe this module gets wrong, as a list of strings. Empty when sound."""
     wrong = []
     if len(PROBES) < FLOOR:
-        wrong.append(f"the probe list has shrunk to {len(PROBES)}, expected at least {FLOOR} — "
-                     f"a rule nothing probes is a rule nothing checks")
+        wrong.append(
+            f"the probe list has shrunk to {len(PROBES)}, expected at least {FLOOR} — "
+            f"a rule nothing probes is a rule nothing checks"
+        )
     for requirement, want, why in PROBES:
         got = duplicates(requirement)
         if got != want:
