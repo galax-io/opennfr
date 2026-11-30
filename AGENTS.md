@@ -137,7 +137,7 @@ Route work by the reasoning it needs, not by habit; parallelize only where agent
 
 ## Release Process (MANDATORY)
 
-Releases are cut by the backlog, never by hand here (see "Feature milestones"): the phases `open`, `prepare` and `publish` of `.github/workflows/release-build.yml` run `scripts/release-phase.sh`, and only the maintainer or the backlog's `scripts/release-build.sh` starts them. The tag `vX.Y.0` that `publish` sets on `main` triggers the release workflow (GitHub Release only — nothing is published to a registry yet) and creates a GitHub Release (git-cliff).
+Releases are cut by the backlog, never by hand here (see "Feature milestones"): the phases `open`, `prepare` and `publish` of `.github/workflows/release-build.yml` run `scripts/release-phase.sh`, and only the maintainer or the backlog's `scripts/release-build.sh` starts them. `publish` also makes the GitHub Release of the tag, with the notes git-cliff writes from the Conventional Commits since the last version (`cliff.toml`).
 
 - **No tag by hand.** A version is tagged only by the phase `publish`, on `main`, and only after a green `prepare` of that very head.
 - **Never delete or move a release tag**, and never reuse a version number: most package registries reject duplicates permanently.
