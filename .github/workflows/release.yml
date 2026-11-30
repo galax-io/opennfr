@@ -10,8 +10,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -51,7 +52,7 @@ jobs:
       # }}. Neither the action nor the git-cliff binary infers them from this checkout's origin
       # by default in this environment — both v0.2.0 and v0.3.0 shipped with the "Full diff" link
       # rendering as github.com///compare. github_token and GITHUB_REPO are what populate them.
-      - uses: orhun/git-cliff-action@v4
+      - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         id: notes
         with:
           config: cliff.toml
