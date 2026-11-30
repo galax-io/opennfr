@@ -36,7 +36,9 @@ import re
 # An opening fence: up to three spaces, then three or more backticks or tildes. A backtick fence's
 # info string may not itself contain a backtick — without that rule, a line like "```yaml``` is the
 # marker." reads as a fence and swallows everything to the next fence-looking line.
-FENCE_OPEN = re.compile(r"^(?P<quote>(?: {0,3}>)*) {0,3}(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+FENCE_OPEN = re.compile(
+    r"^(?P<quote>(?: {0,3}>)*) {0,3}(?P<fence>`{3,}|~{3,})(?P<info>.*)$"
+)
 
 LINK = re.compile(r"\]\(([^)\n]+)\)")
 
@@ -82,8 +84,10 @@ def _mask_spans(line):
             idx += 1
             continue
         width = end - start
-        closer = next((j for j in range(idx + 1, len(runs))
-                       if runs[j][1] - runs[j][0] == width), None)
+        closer = next(
+            (j for j in range(idx + 1, len(runs)) if runs[j][1] - runs[j][0] == width),
+            None,
+        )
         if closer is None:
             idx += 1
             continue
@@ -100,7 +104,7 @@ def strip_code(text):
     join into a `](` adjacency that was never written.
     """
     out = []
-    fence = None                                   # (character, width) of the open fence
+    fence = None  # (character, width) of the open fence
     for line in text.split("\n"):
         if fence is None:
             m = FENCE_OPEN.match(line)
@@ -113,8 +117,12 @@ def strip_code(text):
             char, width = fence
             m = FENCE_OPEN.match(line)
             # A closing fence is at least as long as the one that opened it and carries no info.
-            if (m and m.group("fence")[0] == char and len(m.group("fence")) >= width
-                    and not m.group("info").strip()):
+            if (
+                m
+                and m.group("fence")[0] == char
+                and len(m.group("fence")) >= width
+                and not m.group("info").strip()
+            ):
                 fence = None
             out.append(" " * len(line))
     return "\n".join(out)
@@ -151,9 +159,9 @@ def resolve(root, base, target):
     """
     path = target.split("#")[0]
     if not path:
-        return None                                # pure anchor, same file
+        return None  # pure anchor, same file
     if any(c in path for c in "<>{"):
-        return None                                # placeholder, e.g. specs/001-<feature>/
+        return None  # placeholder, e.g. specs/001-<feature>/
     if path.startswith("/"):
         return os.path.normpath(os.path.join(root, path.lstrip("/")))
     return os.path.normpath(os.path.join(root, base, path))
@@ -169,11 +177,23 @@ SELFTEST = [
     (r"\`[a](x.md)\`", ["x.md"], "an escaped backtick opens no code span"),
     (r"a \` b [c](x.md)", ["x.md"], "a stray escaped backtick swallows nothing"),
     ("a ` b\n[c](x.md)", ["x.md"], "an unpaired backtick cannot mask the next line"),
-    (r"a `x \` [b](y.md) `c", ["y.md"], "an escaped backtick still closes a span it did not open"),
+    (
+        r"a `x \` [b](y.md) `c",
+        ["y.md"],
+        "an escaped backtick still closes a span it did not open",
+    ),
     ("  ~~~\n[a](x.md)\n  ~~~", [], "an indented tilde fence is still a fence"),
     ("  ```\n[a](x.md)\n  ```", [], "an indented backtick fence is still a fence"),
-    ("````\n[a](x.md)\n````\n[b](y.md)", ["y.md"], "a longer fence closes on its own width"),
-    ("```yaml``` is it.\n[a](x.md)", ["x.md"], "a triple-backtick span is not a fence opener"),
+    (
+        "````\n[a](x.md)\n````\n[b](y.md)",
+        ["y.md"],
+        "a longer fence closes on its own width",
+    ),
+    (
+        "```yaml``` is it.\n[a](x.md)",
+        ["x.md"],
+        "a triple-backtick span is not a fence opener",
+    ),
     ("> ```\n> [a](x.md)\n> ```", [], "a fence inside a blockquote is still a fence"),
     ("```\n[a](x.md)\n```\n[b](y.md)", ["y.md"], "a fence ends, and scanning resumes"),
     ("[a](\nx.md)", [], "a destination does not cross a line"),
@@ -186,9 +206,27 @@ SELFTEST = [
 # What resolve() must do, checked as its own fixtures. The `/`-prefixed rule is the round's own
 # headline fix; without a case here, reverting it leaves the gate green.
 RESOLVE_SELFTEST = [
-    ("/r", "sub", "/schema/x.json", "/r/schema/x.json", "a rooted target resolves against the repository"),
-    ("/r", "sub", "x.md", "/r/sub/x.md", "a relative target resolves against its own directory"),
-    ("/r", "sub", "../y.md", "/r/y.md", "a parent-relative target climbs from its own directory"),
+    (
+        "/r",
+        "sub",
+        "/schema/x.json",
+        "/r/schema/x.json",
+        "a rooted target resolves against the repository",
+    ),
+    (
+        "/r",
+        "sub",
+        "x.md",
+        "/r/sub/x.md",
+        "a relative target resolves against its own directory",
+    ),
+    (
+        "/r",
+        "sub",
+        "../y.md",
+        "/r/y.md",
+        "a parent-relative target climbs from its own directory",
+    ),
     ("/r", "", "#anchor", None, "a pure anchor addresses no file"),
     ("/r", "", "specs/001-<feature>/x.md", None, "a placeholder addresses no file"),
     ("/r", "sub", "x.md#frag", "/r/sub/x.md", "a fragment is not part of the path"),
@@ -201,8 +239,10 @@ def selftest():
     # A floor of its own: an emptied fixture list would otherwise read as a sound extractor,
     # which is the defect this whole module was written in response to.
     if len(SELFTEST) < 15 or len(RESOLVE_SELFTEST) < 5:
-        wrong.append(f"the fixture list itself has shrunk to {len(SELFTEST)}/{len(RESOLVE_SELFTEST)} "
-                     f"— it is checking less than it was written to check")
+        wrong.append(
+            f"the fixture list itself has shrunk to {len(SELFTEST)}/{len(RESOLVE_SELFTEST)} "
+            f"— it is checking less than it was written to check"
+        )
     for text, want, why in SELFTEST:
         got = targets(text)
         if got != want:
