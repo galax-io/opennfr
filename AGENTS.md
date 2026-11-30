@@ -17,10 +17,11 @@ No code. One JSON Schema (`schema/opennfr.io/v1/requirementset.schema.json`), do
 ## Commands
 
 ```bash
-# verify      bash scripts/verify.sh    (YAML parses, links resolve, docs are English)
-# links       inside verify.sh, via scripts/mdlinks.py
-# yaml        uv run --no-project --with 'pyyaml==6.0.3' python -I -c 'import yaml,glob; [list(yaml.safe_load_all(open(f))) for f in glob.glob("examples/*.yaml")]'
-# no build, no tests — there is nothing to compile yet
+# release-check bash scripts/verify.sh
+# test          rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
+# links         inside verify.sh, via scripts/mdlinks.py
+# yaml          uv run --no-project --with 'pyyaml==6.0.3' python -I -c 'import yaml,glob; [list(yaml.safe_load_all(open(f))) for f in glob.glob("examples/*.yaml")]'
+# no build: there is nothing to compile yet
 ```
 
 ## Structure
