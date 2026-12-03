@@ -17,6 +17,7 @@ No code. One JSON Schema (`schema/opennfr.io/v1/requirementset.schema.json`), do
 ## Commands
 
 ```bash
+# format  scripts/install-hooks.sh once per clone (brew install lefthook shfmt ruff); the hook runs lefthook.yml, CI checks the same
 # release-check bash scripts/verify.sh
 # test          rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
 # links         inside verify.sh, via scripts/mdlinks.py
