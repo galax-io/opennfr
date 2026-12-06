@@ -1,71 +1,23 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 3.0.0 -> 4.0.0
+Version change: 4.0.0 -> 4.1.0
 
-Bump rationale: MAJOR, at two limbs, and the highest governs.
-
-  1. Principle VI's second bullet is "redefined in a way that permits what it previously forbade" —
-     adding a target may now change one existing document, the one holding the target descriptions,
-     where the previous wording forbade changing any. MAJOR.
-  2. Principle II gains a clause: composite quantities do not become metrics either, for a reason
-     that is not the derived one. That is "existing guidance is materially expanded". MINOR.
-
-Both ride one amendment, so the document takes one version number, as the versioning policy says.
-
-Travelling with other work: no. This amendment IS the work. Milestone v0.7.0 exists to make this
-file stop contradicting the documents that follow it, and the pull request carrying it says so in
-its first paragraph, as the amendment procedure requires.
-
-What breaks without it: v0.5.0 consolidated the Gatling correspondence into README.md on the
-argument of #68 — the tables existed twice and had drifted, with four issues closed a release
-earlier live again in the copy on the page most readers meet. AGENTS.md states that consolidation
-as settled architecture. Principle VI forbade it in terms, and Governance says that where the two
-disagree this document wins and the other is wrong and MUST be fixed. Left alone, the repository
-ships two normative documents that contradict each other, with the reconciliation filed in a
-feature plan under a directory AGENTS.md itself reads as history (#83). Every milestone after this
-one writes another target fact into the document Principle VI forbids changing.
-
-The second half is smaller and the same shape. #64 removed apdex from README.md's derived-quantities
-sentence because the stated reason — computed by aggregation from metrics that already exist — is
-false of it: apdex needs a banded classification carrying a second threshold and an aggregation
-weighting the bands, and the format has neither. Principle II kept all three names under that reason,
-so the repository shipped two normative statements about the same three names that disagreed, with
-the false one in the higher-authority document (#75). The deferral that recorded this closed with its
-milestone and has had no open home since.
+Bump rationale: MINOR, Principle III (No Silent Green, NON-NEGOTIABLE) is materially expanded
+with canonical Test-Driven Development obligations and the documentation-only comments rule, backed
+by `.specify/memory/tdd-profile.md`.
 
 Sections materially changed:
-  - Principle II — the derived-quantities clause becomes two. apdex leaves the derived list, where
-    the stated reason is false of it, and is named in a new clause for COMPOSITE quantities, which
-    reduce to no construct the format has. The clause states the rule; the argument for why apdex
-    reduces to nothing stays in docs/ideas.md, where this repository argues about constructs it does
-    not have. Mirroring README.md's deletion without replacement was the alternative, and was
-    rejected: it makes the two documents agree by making this one silent, and this principle is the
-    only place the constitution says what may not become a metric name.
-  - Principle VI — the second bullet becomes two. A target's DESCRIPTION is defined as what a
-    renderer reads to turn a requirement document into that target's assertions; exactly one is
-    required per target; a description MAY be a section of an existing document; and a gate
-    implementing one is not a second one. Adding a target still may not change the format, the
-    schema or the published corpus. The amendment record is appended to the principle, and it
-    states that nothing checks the rule, because nothing does.
-  - Compatibility Constraints — "nothing in this repository describes a target" was made false by
-    v0.5.0 and is corrected. The list of compatibility-sensitive surfaces is unchanged at two
-    items; restoring the third, what a target's description may declare, is recorded there as the
-    rejected alternative rather than left undiscussed.
-
-Owed and not settled here: nothing validates this file. Principle III's third clause — any artifact
-nothing validates MUST say so in its own text — is unmet by this document, and that is why the
-contradiction above stood through two releases. It is not one of milestone v0.7.0's issues and gets
-its own, because the honest fix is an argument about what such a check could decide, not a sentence.
+  - Principle III (No Silent Green) — adds explicit TDD red-green-refactor, test-first task ordering,
+    acceptance-test coverage, test-strength verification, and documentation-only comments rules.
 
 Numbers: no principle is removed. VII remains the only withdrawn number.
 
 Templates and docs reviewed:
-  ✅ .specify/templates/plan-template.md   — the VI gate and the version pointer follow
+  ✅ .specify/templates/plan-template.md   — no change needed
   ✅ .specify/templates/spec-template.md   — no change needed
   ✅ .specify/templates/tasks-template.md  — no change needed
   ✅ .specify/templates/checklist-template.md — no change needed
-  ✅ AGENTS.md § Architecture — the departure parenthetical is removed; its rule stands unchanged
 -->
 
 # OpenNFR Constitution
@@ -115,6 +67,20 @@ Nothing may report success by omission.
 - Any check that cannot run MUST fail rather than skip, and any check that scanned nothing MUST
   say so. A suite that skips reads exactly like a suite that passes.
 - Any artifact nothing validates MUST say so in its own text.
+- Every behavior, schema, or gate change is driven by a test that failed first:
+  - A test MUST exist and be observed failing, for the right reason, before the code, schema rule,
+    or gate check that makes it pass; failure output is recorded in `specs/<feature>/tdd/cycle-log.md`.
+  - Test tasks are not optional: `tasks.md` MUST place each behavior's test task before its
+    implementation task, and the implementation task MUST NOT start until the test is red.
+  - Tests MUST NEVER be weakened, skipped, deleted, or filtered out to reach green. When a test and
+    the implementation or gate disagree, `spec.md` decides which is wrong.
+  - Every acceptance criterion in `spec.md` MUST have at least one acceptance test that exercises
+    the real entry point.
+  - Refactoring happens only on a green suite, and MUST NOT change a test in the same commit as a
+    behavior change.
+  - Test strength MUST be verified, not assumed: mutation testing on the changed files where a
+    mutation tool exists, and a deliberate-mutant spot check where it does not.
+- **Documentation-only comments:** Code comments MUST be used strictly for documentation (public API docs, docstrings, generated or contract documentation). Comments MUST NEVER be used to explain hacks, workarounds, or unclear code — fix the underlying code or design instead.
 
 **Rationale**: this is the failure mode the entire format exists to address. A load test that
 under-delivered its load shows green thresholds and a false verdict, and no surveyed format
@@ -356,4 +322,4 @@ justified in writing in the plan's Complexity Tracking section.
 **Runtime guidance**: `AGENTS.md` for process, `GLOSSARY.md` for vocabulary, `README.md` for
 the format itself.
 
-**Version**: 4.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-08-30
+**Version**: 4.1.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-06
