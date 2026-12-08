@@ -37,16 +37,18 @@ protect_breaking_commits = true
 sort_commits = "oldest"
 
 commit_parsers = [
+  # The security scope, under any type. It is first because the first parser that
+  # matches wins: below a type parser it would never be reached.
+  { message = "^[a-z]+\\(security\\)!?:", group = "<!-- 0 -->Security" },
   # Vocabulary first, whatever type carries it. A term is the one thing every
-  # document is written against, so a rename or a redefinition outranks the
-  # change that motivated it — which is what the note below this list asks for
-  # and what nothing here used to do. Without this line `refactor(vocabulary)`
-  # falls through to Housekeeping and `docs(vocabulary)` to Notes; v0.8.0
-  # shipped a renamed term filed under housekeeping for exactly that reason.
+  # document is written against, so a change to it is breaking by nature: a renamed
+  # term invalidates every document written against the old one. Surface it, do not
+  # let it hide in a group. Without this line `refactor(vocabulary)` falls through to
+  # Housekeeping and `docs(vocabulary)` to Notes; v0.8.0 shipped a renamed term filed
+  # under housekeeping for exactly that reason.
   { message = "^[a-z]+\\((vocabulary|glossary)\\)!?:", group = "<!-- 1 -->Vocabulary" },
   # A design repo's headline change is a change to what the format says.
   { message = "^feat", group = "<!-- 2 -->Format changes" },
-  { message = "^docs\\(adr\\)", group = "<!-- 5 -->Decisions revisited" },
   { message = "^docs\\(speckit\\)", group = "<!-- 6 -->Specs" },
   { message = "^docs", group = "<!-- 4 -->Notes" },
   { message = "^fix", group = "<!-- 3 -->Corrections" },
@@ -54,15 +56,12 @@ commit_parsers = [
   { message = "^chore\\(release\\)", skip = true },
   { message = "^chore", group = "<!-- 7 -->Housekeeping" },
   { message = "^ci", group = "<!-- 7 -->Housekeeping" },
-  { body = ".*security", group = "<!-- 0 -->Security" },
   # Catch-all. Without it, a commit that is not conventional gets no group and
   # silently vanishes from the notes — which is how you ship an empty release.
   { message = ".*", group = "<!-- 8 -->Other" },
 ]
 
-# Vocabulary changes are breaking by nature — a renamed term invalidates every
-# document written against the old one. Surface them, do not let them hide in a
-# group.
+# An issue reference, (#N), becomes a link to that issue.
 commit_preprocessors = [
   { pattern = "\\((\\w+\\s)?#([0-9]+)\\)", replace = "([#${2}](https://github.com/galax-io/opennfr/issues/${2}))" },
 ]
