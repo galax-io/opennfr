@@ -1194,8 +1194,9 @@ if ! command -v uv >/dev/null 2>&1; then
 else
   uv run --no-project python -I - <<'GFMTABLES' || fail=1
 import re, sys
+sys.path.insert(0, "scripts")
+import mdlinks
 
-FENCE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
 DELIM_CELL_RE = re.compile(r"^:?-+:?$")
 
 
@@ -1219,49 +1220,29 @@ def is_delimiter_row(line):
 
 def find_orphan_pipe_lines(text):
     """Return (orphans, table_count) for lines starting with `|` outside GFM tables."""
-    lines = text.splitlines()
+    raw_lines = text.splitlines()
+    masked_lines = mdlinks.strip_code(text).splitlines()
     orphans = []
     tables = 0
     in_table = False
-    fence_char = None
-    fence_len = 0
     i = 0
 
-    while i < len(lines):
-        line = lines[i]
-        if fence_char is not None:
-            m = re.match(rf"^[ ]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line)
-            if m:
-                fence_char = None
-                fence_len = 0
-            i += 1
-            continue
-
-        fm = FENCE_RE.match(line)
-        if fm:
-            marker = fm.group(1)
-            # Backtick info strings may not contain backticks (CommonMark § 4.5).
-            if marker[0] == "~" or "`" not in line[fm.end():]:
-                in_table = False
-                fence_char = marker[0]
-                fence_len = len(marker)
-                i += 1
-                continue
-
+    while i < len(masked_lines):
+        line = masked_lines[i]
         if line.lstrip().startswith("|"):
             if in_table:
                 i += 1
                 continue
             if (
-                i + 1 < len(lines)
-                and is_delimiter_row(lines[i + 1])
-                and len(split_cells(line)) == len(split_cells(lines[i + 1]))
+                i + 1 < len(masked_lines)
+                and is_delimiter_row(masked_lines[i + 1])
+                and len(split_cells(line)) == len(split_cells(masked_lines[i + 1]))
             ):
                 tables += 1
                 in_table = True
                 i += 2
                 continue
-            orphans.append((i + 1, line))
+            orphans.append((i + 1, raw_lines[i]))
             i += 1
             continue
 
@@ -1277,6 +1258,12 @@ def selftest():
     ok_orphans, ok_tables = find_orphan_pipe_lines("| a | b |\n|---|---|\n| 1 | 2 |\n")
     if ok_orphans or ok_tables != 1:
         errors.append(f"valid table misread: orphans={ok_orphans}, tables={ok_tables}")
+
+    code_pipe_orphans, code_pipe_tables = find_orphan_pipe_lines(
+        "| `a|b` | c |\n|---|---|\n| `x|y` | z |\n"
+    )
+    if code_pipe_orphans or code_pipe_tables != 1:
+        errors.append(f"inline code pipe table misread: orphans={code_pipe_orphans}, tables={code_pipe_tables}")
 
     split_orphans, split_tables = find_orphan_pipe_lines(
         "| a | b |\n|---|---|\n| 1 | 2 |\n\nProse interrupting the table.\n| 3 | 4 |\n| 5 | 6 |\n"

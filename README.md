@@ -63,7 +63,8 @@ documentation on 2026-12-10):
   checked 2026-12-10) defines pass/fail rules in Taurus's own string grammar over Taurus KPI
   subjects, making them tool-internal by construction.
 - **gatling-picatinny's `assertionFromYaml`**
-  ([Assertions docs](https://github.com/galax-io/gatling-picatinny/blob/main/docs/assertions.md),
+  ([Assertions reference](https://github.com/galax-io/gatling-picatinny/blob/main/docs/reference/transactions-and-assertions.md#legacy-nfr-yaml-assertions-deprecated-since-1180),
+  [Deprecations reference](https://github.com/galax-io/gatling-picatinny/blob/main/docs/reference/deprecations.md#assertions),
   [v1.18.0 release](https://github.com/galax-io/gatling-picatinny/releases/tag/v1.18.0), checked
   2026-12-10) was tool-internal to Gatling by construction and has been deprecated since v1.18.0
   (slated for removal no earlier than 2.0.0 as part of an assertions API redesign).
