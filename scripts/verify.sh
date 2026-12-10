@@ -1240,6 +1240,101 @@ LINKS
 fi
 
 # ---------------------------------------------------------------------------
+section "README tables are valid GFM"
+# Every pipe-prefixed line in README.md outside a fenced code block must belong
+# to a valid GitHub Flavored Markdown table (header row, matching-width delimiter
+# row, and contiguous body rows).
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the README table gate cannot run"
+else
+  uv run --no-project python -I - <<'TABLES' || fail=1
+import re, sys
+sys.path.insert(0, "scripts")
+import mdlinks
+
+DELIM_CELL = re.compile(r"^\s*:?-+:?\s*$")
+UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
+
+def is_pipe_line(line):
+    return line.lstrip().startswith("|")
+
+def cells(line):
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    return UNESCAPED_PIPE.split(s)
+
+def is_delimiter(line):
+    if not is_pipe_line(line):
+        return False
+    cs = cells(line)
+    return bool(cs) and all(DELIM_CELL.match(c) for c in cs)
+
+def scan_tables(text):
+    """Return (orphaned_line_numbers, table_count, row_count) for GFM pipe tables."""
+    lines = mdlinks.strip_code(text).splitlines()
+    orphans = []
+    tables = 0
+    rows = 0
+    in_table = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not is_pipe_line(line):
+            in_table = False
+            i += 1
+        elif in_table:
+            rows += 1
+            i += 1
+        elif (
+            i + 1 < len(lines)
+            and is_delimiter(lines[i + 1])
+            and len(cells(line)) == len(cells(lines[i + 1]))
+            and len(cells(line)) >= 1
+        ):
+            in_table = True
+            tables += 1
+            rows += 2
+            i += 2
+        else:
+            orphans.append(i + 1)
+            i += 1
+    return orphans, tables, rows
+
+PROBES = [
+    ("| a | b |\n|---|---|\n| 1 | 2 |\n", [], "a well-formed GFM table passes"),
+    ("| `a | b` | c |\n|:---|---:|\n| 1 | 2 |\n", [], "inline code pipes and alignment colons pass"),
+    ("```\n| not a table\n```\n", [], "a pipe line inside a fenced code block is ignored"),
+    ("| a | b |\n|---|---|\n| 1 | 2 |\n\nProse interrupting the table.\n| 3 | 4 |\n| 5 | 6 |\n",
+     [6, 7], "pipe rows separated from a table by prose fail"),
+    ("| a | b |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n",
+     [5], "a pipe row after a blank line fails"),
+    ("| a | b |\n|---|\n| 1 | 2 |\n",
+     [1, 2, 3], "a delimiter row with mismatched column width fails"),
+]
+for sample, want, why in PROBES:
+    got, _, _ = scan_tables(sample)
+    if got != want:
+        print(f"  FAIL  table scanner probe failed ({why}): expected {want}, got {got}")
+        sys.exit(1)
+
+text = open("README.md", encoding="utf-8").read()
+orphans, tables, rows = scan_tables(text)
+MIN_TABLES = 15
+if tables < MIN_TABLES:
+    print(f"  FAIL  README.md: found {tables} tables, expected at least {MIN_TABLES} — the table scan is broken")
+    sys.exit(1)
+if orphans:
+    for ln in orphans:
+        print(f"  FAIL  README.md:{ln}: pipe-prefixed line outside a GFM table")
+    sys.exit(1)
+print(f"  ok    README.md: {tables} GFM tables ({rows} rows), {len(PROBES)} probes hold")
+TABLES
+fi
+
+# ---------------------------------------------------------------------------
 section "docs/ is isolated"
 # Constitution Principle VIII, all three clauses, checked rather than asserted:
 #   - docs/ holds ideas and nothing else — markdown only, so nothing there can be a
