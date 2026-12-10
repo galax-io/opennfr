@@ -1240,6 +1240,130 @@ LINKS
 fi
 
 # ---------------------------------------------------------------------------
+section "README tables are well-formed"
+# Every line in README.md starting with `|` outside a fenced code block must belong to a GFM
+# table (a header row immediately followed by a matching delimiter row and contiguous body rows).
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the README table gate cannot run"
+else
+  uv run --no-project python -I - <<'TABLES' || fail=1
+import re, sys
+
+FENCE_OPEN = re.compile(r"^(?P<quote>(?: {0,3}>)*) {0,3}(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
+DELIM_CELL = re.compile(r"^\s*:?-+:?\s*$")
+BLOCK_INTERRUPT = re.compile(r"^ {0,3}(?:#{1,6}(?:\s|$)|>|\*(?:\s*\*){2,}\s*$|-(?:\s*-){2,}\s*$|_(?:\s*_){2,}\s*$)")
+
+
+def _split_row(line):
+    """Split a candidate GFM table row into cells on unescaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    return re.split(r"(?<!\\)\|", s)
+
+
+def _delimiter_cols(line):
+    """Return column count if line is a GFM delimiter row, otherwise 0."""
+    if "|" not in line:
+        return 0
+    cells = _split_row(line)
+    if not cells or not all(DELIM_CELL.match(c) for c in cells):
+        return 0
+    return len(cells)
+
+
+def orphan_pipe_lines(text):
+    """Return (bad_lines, table_count) for lines starting with '|' outside a GFM table."""
+    lines = text.splitlines()
+    fence = None
+    in_table = False
+    table_count = 0
+    bad = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if fence is not None:
+            char, width = fence
+            m = FENCE_OPEN.match(line)
+            if m and m.group("fence")[0] == char and len(m.group("fence")) >= width and not m.group("info").strip():
+                fence = None
+            in_table = False
+            i += 1
+            continue
+
+        m = FENCE_OPEN.match(line)
+        if m and not (m.group("fence")[0] == "`" and "`" in m.group("info")):
+            fence = (m.group("fence")[0], len(m.group("fence")))
+            in_table = False
+            i += 1
+            continue
+
+        if in_table:
+            if not line.strip() or BLOCK_INTERRUPT.match(line) or "|" not in line:
+                in_table = False
+                continue
+            i += 1
+            continue
+
+        if line.strip() and "|" in line and not BLOCK_INTERRUPT.match(line) and i + 1 < len(lines):
+            next_line = lines[i + 1]
+            delim_cols = _delimiter_cols(next_line)
+            if delim_cols and len(_split_row(line)) == delim_cols:
+                in_table = True
+                table_count += 1
+                i += 2
+                continue
+
+        if line.lstrip().startswith("|"):
+            bad.append((i + 1, line))
+        i += 1
+    return bad, table_count
+
+
+PROBES = [
+    ("valid table", "| | |\n|---|---|\n| a | b |\n", [], 1),
+    ("orphan rows after paragraph", "| a | b |\n|---|---|\n| 1 | 2 |\n\nProse.\n| 3 | 4 |\n| 5 | 6 |\n", [6, 7], 1),
+    ("orphan row after blank line", "| a | b |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n", [5], 1),
+    ("mismatched header and delimiter", "| a | b | c |\n|---|---|\n| 1 | 2 |\n", [1, 2, 3], 0),
+    ("pipe inside fenced code block", "```text\n| not a table |\n```\n", [], 0),
+    ("lone pipe line", "| stray |\n", [1], 0),
+]
+
+for label, sample, want_lines, want_tables in PROBES:
+    got_bad, got_tables = orphan_pipe_lines(sample)
+    got_lines = [n for n, _ in got_bad]
+    if got_lines != want_lines or got_tables != want_tables:
+        print(f"  FAIL  table probe {label!r}: expected lines={want_lines} tables={want_tables}, "
+              f"got lines={got_lines} tables={got_tables}")
+        sys.exit(1)
+
+path = "README.md"
+try:
+    text = open(path, encoding="utf-8").read()
+except (OSError, UnicodeDecodeError) as e:
+    print(f"  FAIL  {path}: cannot be read as UTF-8 ({e})")
+    sys.exit(1)
+
+bad_lines, table_count = orphan_pipe_lines(text)
+MIN_TABLES = 20
+if table_count < MIN_TABLES:
+    print(f"  FAIL  {path}: {table_count} GFM tables found, expected at least {MIN_TABLES} — "
+          f"the table scan is broken")
+    sys.exit(1)
+
+rc = 0
+for lineno, _ in bad_lines:
+    print(f"  FAIL  {path}:{lineno}: line starts with '|' outside a GFM table")
+    rc = 1
+if rc == 0:
+    print(f"  ok    {path}: {table_count} GFM tables, no stray '|' lines ({len(PROBES)} probes still hold)")
+sys.exit(rc)
+TABLES
+fi
+
+# ---------------------------------------------------------------------------
 section "docs/ is isolated"
 # Constitution Principle VIII, all three clauses, checked rather than asserted:
 #   - docs/ holds ideas and nothing else — markdown only, so nothing there can be a

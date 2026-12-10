@@ -36,20 +36,28 @@ thresholds: { 'http_req_duration{name:checkout}': ['p(95)<500'] }
 - "p95 of Checkout>500ms, stop as failed"
 ```
 ```yaml
-# Keptn
+# Keptn v1
 objectives: [{ sli: response_time_p95, pass: [{ criteria: ["<500"] }] }]
 ```
 
-Three grammars, three metric vocabularies, three notions of failure — and none survives a move to
+Three grammars, three metric vocabularies, and three notions of failure. None survives a move to
 another tool.
 
-The obvious existing answers were surveyed and none fits. OpenSLO describes a service in
-production over weeks with an error budget, not one run of minutes with a pass/fail gate. Keptn
-solves the CI gate with a vocabulary entirely its own. k6 thresholds, Taurus PassFail and
-gatling-picatinny's `assertionFromYaml` are tool-internal by construction. SLA4OAI is about
-contracts, not runs. What OpenNFR borrows from OpenSLO is deliberate — the Kubernetes-style
-envelope, the `op` values, the indicator/objective split — so that the two read alike on either
-side of a release.
+The obvious existing formats and tools were surveyed, and none fits a portable, single-run load
+testing requirement. Each entry below was checked against its primary documentation on 2026-12-10:
+
+| Format or tool | Why it does not fit | Source |
+|---|---|---|
+| OpenSLO | Models ongoing service-level objectives with a required `budgetingMethod` over a `timeWindow`, not a single load-test run with a pass/fail gate. | [OpenSLO specification](https://openslo.com/specification/) |
+| Keptn | Solves the CI/delivery quality gate with its own evaluation vocabulary and scoring model: `slo.yaml` `objectives` in Keptn v1 and `AnalysisDefinition` in current Keptn. | [Keptn v1 SLO reference](https://v1.keptn.sh/docs/1.0.x/reference/files/slo/), [Keptn `AnalysisDefinition`](https://keptn.sh/stable/docs/reference/crd-reference/analysisdefinition/) |
+| k6 thresholds | Tool-internal by construction: string expressions live inside `options.thresholds` and address k6's own metric and tag names. | [k6 Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/) |
+| Taurus PassFail | Tool-internal by construction: criteria live in Taurus's `passfail` reporting module and address Taurus KPI subjects (`p95`, `avg-rt`, `fail`). | [Taurus Pass/Fail Criteria](https://gettaurus.org/docs/PassFail/) |
+| gatling-picatinny `assertionFromYaml` | Was tool-internal by construction (Gatling assertions loaded from a fixed NFR YAML schema) and has been deprecated since v1.18.0, slated for removal no earlier than v2.0.0+. | [gatling-picatinny Assertions](https://github.com/galax-io/gatling-picatinny/blob/master/docs/assertions.md) |
+| SLA4OAI | Extends OpenAPI (`x-sla`) to define API service-level agreement contracts (plans, quotas, and rate limits), not load-test runs. | [SLA4OAI 1.0.0-Draft](https://github.com/isa-group/SLA4OAI-Specification/blob/master/versions/1.0.0-Draft.md) |
+
+What OpenNFR borrows from OpenSLO is deliberate: the Kubernetes-style envelope, the `op` values
+(`lt`, `lte`, `gt`, `gte`), and the `bad`/`good` ratio structure (after OpenSLO's `ratioMetric`),
+so that the two read alike on either side of a release.
 
 One fact is worth knowing before designing anything on OpenTelemetry, and it is negative. **No
 load generator publishes semantic convention names.** OTLP output is common — k6, Locust,
@@ -186,8 +194,10 @@ spec: {...}                   # required
 Borrowed from Kubernetes. `apiVersion` is how a v2 is told apart from a v1 by a consumer that has to
 read both, and the shape is one every ops reader already recognises.
 
-Unknown fields are rejected here and at every level below. The single exception is `selector`, whose
-keys are attribute names and cannot be enumerated in advance.
+Unknown fields are rejected here and at every level below. Two objects accept arbitrary keys for
+different reasons: `selector` keys are telemetry attribute names that cannot be enumerated in
+advance, and `metadata.annotations` is the format's only extension point for consumer-specific
+string metadata.
 
 > **Why an unknown field is an error.** Under lenient parsing a misspelled `agregation:` silently
 > disables a criterion and turns the run green. That is the same silent lie as reporting success on
@@ -532,23 +542,30 @@ It needs `uv`, which brings `pyyaml` and `jsonschema` itself. The schema is an o
 any validator in any language will do, and an editor with YAML schema support will complete the
 fields as you type — every definition carries `examples` for exactly that.
 
-To validate one document without the repository:
+### Validate a document with only the schema file
+
+To validate a document outside a clone, place your YAML file and a copy of
+[`requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) in the same
+directory (or pass explicit paths to both files) and run:
 
 ```bash
 uv run --no-project --with 'pyyaml==6.0.3' --with 'jsonschema==4.26.0' python -I -c "
 import json, sys, yaml
 from jsonschema import Draft202012Validator as V
-schema = json.load(open('schema/opennfr.io/v1/requirementset.schema.json'))
-errors = sorted(V(schema).iter_errors(yaml.safe_load(open(sys.argv[1]))), key=lambda e: list(e.path))
+with open(sys.argv[2], encoding='utf-8') as sf, open(sys.argv[1], encoding='utf-8') as df:
+    schema = json.load(sf)
+    doc = yaml.safe_load(df)
+errors = sorted(V(schema).iter_errors(doc), key=lambda e: list(e.path))
 for e in errors:
     print('/'.join(map(str, e.path)) or '(root)', ':', e.message)
 sys.exit(1 if errors else 0)
-" my-requirements.yaml
+" my-requirements.yaml requirementset.schema.json
 ```
 
-It exits non-zero when the document is invalid, so `… && deploy` does what you expect. A
-validator that prints errors and returns success is the silent green this format argues
-against, and it would be an odd thing for this page to hand you.
+Pass the document path as the first argument (`my-requirements.yaml`) and the schema path as the
+second (`requirementset.schema.json`). The command exits `0` when the document is valid and `1`
+when it fails validation, so `… && deploy` halts on errors. A validator that prints errors and
+exits `0` is the silent green this format argues against.
 
 ### What you will see when it is wrong
 
@@ -698,17 +715,18 @@ Over a metric:
 | `max`, `min` | `responseTime.max` / `.min` | **can** |
 | `avg` | `responseTime.mean` | **can** |
 | `stddev` | `responseTime.stdDev` | **can** |
-
-The statistic named is the one `loadtest.request.duration` resolves to. `loadtest.group.duration`
-takes the **same four rows** with `groupCumulatedResponseTime` in place of `responseTime` —
-`groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`, `.stdDev` — because both
-resolve to one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int, percentile, …)`, so
-the aggregations, the units and the integer target are shared and only the name differs. The rows
-are not repeated: one type, one set of rows, two names for the statistic. `scripts/verify.sh` holds
-the pair in `NATIVE` and the rows carry a placeholder for it.
 | `sum` | — | **cannot** — `responseTime` offers no sum and no arithmetic that would produce one |
 | `count` | — | **cannot** — none of the rows above is a count, and `allRequests.count` is the row *below*: it counts requests, not what a metric carries, and the two differ wherever a metric is not recorded for every request |
 | `rate` | — | **cannot** — the same, one row down: `requestsPerSec` is a rate of requests, and no row here is a rate of a metric's own observations |
+
+The statistic named in the table is the one `loadtest.request.duration` resolves to.
+`loadtest.group.duration` takes the same four **can** rows with `groupCumulatedResponseTime` in
+place of `responseTime` (`groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`,
+and `.stdDev`), because both resolve to one
+`Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int, percentile, …)`. The
+aggregations, units, and integer target are shared, and only the statistic name differs. The
+rows are not repeated: one type, one set of rows, two names for the statistic.
+`scripts/verify.sh` holds the pair in `NATIVE`, and the rows carry a placeholder for it.
 
 The percentile row is the pattern and not a range, because a row is matched exactly and a range is
 not something a predicate matches. `p1`, `p10` and `p99.99` are all decidable from it, and all three
