@@ -35,11 +35,9 @@ downstream consumer breaks on.
 1. Open an issue and argue it. For a naming change, say what the current term gets wrong; for a
    new construct, say what case the format cannot express today.
 2. Branch from `main`. One concern per pull request — a change to the format and a tidy-up of the
-   prose are two. A milestone is one concern: its issues land as one pull request carrying one
-   commit each, not as a stack of pull requests.
+   prose are two.
 3. `bash scripts/verify.sh` must pass. It needs `uv`, which brings `pyyaml` and `jsonschema` itself.
-4. Link the issue it closes. A pull request of a feature goes into the feature's release branch,
-   `release/<id>`; a maintainer retargets one from a fork in review.
+4. Open the pull request against `main` and link the issue it closes.
 
 ## Adding an example
 

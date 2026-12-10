@@ -485,7 +485,8 @@ for two measurements — the substitution the paragraph above says this format e
 committed by the naming rule meant to prevent it. Where a convention's name would import a producer this format is not,
 semconv has no equivalent for what is being measured, so the rule already permits a `loadtest.*`
 name: the prefix is the vantage statement. That is a reading of *equivalent*, not a second rule —
-what may be minted is still exactly what `.specify/memory/constitution.md` Principle II permits.
+what may be minted is still only what the naming rule above permits (`loadtest.*`, and only where
+semconv has no equivalent).
 
 `http.client.request.duration` was that name until v0.8.0 and is **retired**, not aliased. Aliasing
 would make it definitionally mean "any recorded operation", so a document reading
@@ -542,9 +543,10 @@ a document does not travel between tools unchanged.
 
 **`loadtest.request.name` and `loadtest.group.name` are not OpenTelemetry names.** They belong to a
 proposed `loadtest.*` namespace that has been submitted nowhere and that nothing emits under that
-spelling. Every document in [`examples/`](examples/) depends on them, because they are the only way
-any real load generator lets you address a request. That is a debt, recorded here rather than
-hidden: the corpus leans on a vocabulary no standard carries.
+spelling. Three of the four documents in [`examples/`](examples/) depend on them
+(`the-run-held-up.yaml` uses `selector: {}`), because they are the only way any real load generator
+lets you address a request. That is a debt, recorded here rather than hidden: the corpus leans on a
+vocabulary no standard carries.
 
 ---
 
