@@ -1240,6 +1240,143 @@ LINKS
 fi
 
 # ---------------------------------------------------------------------------
+section "README pipe-prefixed lines sit inside GFM tables"
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the README table gate cannot run"
+else
+  uv run --no-project python -I - <<'TABLES' || fail=1
+import re, sys
+sys.path.insert(0, "scripts")
+import mdlinks
+
+DELIMITER_CELL = re.compile(r"^\s*:?-{1,}:?\s*$")
+BLOCK_INTERRUPT = re.compile(
+    r"^\s*(?:#{1,6}\s|>|[-*+]\s|\d+\.\s|-{3,}\s*$|\*{3,}\s*$|`{3,}|~{3,})"
+)
+
+
+def split_cells(line):
+    """Split a masked GFM table row into cells, ignoring escaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    return re.split(r"(?<!\\)\|", s)
+
+
+def is_delimiter_row(line):
+    """Return True when a masked line is a valid GFM table delimiter row."""
+    if "|" not in line:
+        return False
+    cells = split_cells(line)
+    return bool(cells) and all(DELIMITER_CELL.match(c) for c in cells)
+
+
+def scan_tables(text):
+    """Return (stray_lines, table_count, row_count) for pipe-prefixed lines outside GFM tables."""
+    raw_lines = text.splitlines()
+    masked_lines = mdlinks.strip_code(text).splitlines()
+    n = len(masked_lines)
+    in_table = [False] * n
+    tables = 0
+    i = 0
+    while i < n:
+        line = masked_lines[i]
+        if i + 1 < n and "|" in line and is_delimiter_row(masked_lines[i + 1]):
+            if len(split_cells(line)) == len(split_cells(masked_lines[i + 1])):
+                tables += 1
+                in_table[i] = True
+                in_table[i + 1] = True
+                j = i + 2
+                while (
+                    j < n
+                    and masked_lines[j].strip()
+                    and "|" in masked_lines[j]
+                    and not BLOCK_INTERRUPT.match(masked_lines[j])
+                ):
+                    in_table[j] = True
+                    j += 1
+                i = j
+                continue
+        i += 1
+
+    stray = []
+    pipe_rows = 0
+    for idx, line in enumerate(masked_lines):
+        if line.lstrip(" ").startswith("|"):
+            if in_table[idx]:
+                pipe_rows += 1
+            else:
+                stray.append((idx + 1, raw_lines[idx]))
+    return stray, tables, pipe_rows
+
+
+TABLE_PROBES = [
+    (
+        "| a | b |\n|---|---|\n| 1 | 2 |\n\nProse interrupting.\n| 3 | 4 |\n",
+        [6],
+        "a table split by prose leaves trailing pipe rows outside the table",
+    ),
+    (
+        "| orphan | row |\n",
+        [1],
+        "a standalone pipe-prefixed line with no header and delimiter",
+    ),
+    (
+        "| a | b |\n|---|\n| 1 | 2 |\n",
+        [1, 2, 3],
+        "a mismatched delimiter column count does not form a GFM table",
+    ),
+    (
+        "| a | b |\n|---|---|\n| `x|y` | 2 |\n",
+        [],
+        "a valid GFM table with an inline code pipe passes",
+    ),
+    (
+        "```text\n| not | a | table |\n```\n",
+        [],
+        "a pipe-prefixed line inside a fenced code block is ignored",
+    ),
+]
+
+rc = 0
+if len(TABLE_PROBES) < 5:
+    print(f"  FAIL  TABLE_PROBES shrunk to {len(TABLE_PROBES)}, expected at least 5")
+    sys.exit(1)
+
+for sample, want, why in TABLE_PROBES:
+    got_stray, _, _ = scan_tables(sample)
+    got_lines = [ln for ln, _ in got_stray]
+    if got_lines != want:
+        print(f"  FAIL  table scanner probe ({why}): expected lines {want}, got {got_lines}")
+        rc = 1
+if rc:
+    sys.exit(1)
+
+text = open("README.md", encoding="utf-8").read()
+stray, tables, pipe_rows = scan_tables(text)
+for line_no, raw in stray:
+    print(f"  FAIL  README.md:{line_no}: pipe-prefixed line outside a GFM table: {raw}")
+    rc = 1
+
+MIN_TABLES, MIN_ROWS = 10, 50
+if tables < MIN_TABLES or pipe_rows < MIN_ROWS:
+    print(
+        f"  FAIL  README.md: scanned {tables} tables / {pipe_rows} pipe rows, "
+        f"expected at least {MIN_TABLES} tables / {MIN_ROWS} rows"
+    )
+    rc = 1
+elif rc == 0:
+    print(
+        f"  ok    README.md: all {pipe_rows} pipe-prefixed lines sit inside "
+        f"{tables} GFM tables ({len(TABLE_PROBES)} probes still hold)"
+    )
+sys.exit(rc)
+TABLES
+fi
+
+# ---------------------------------------------------------------------------
 section "docs/ is isolated"
 # Constitution Principle VIII, all three clauses, checked rather than asserted:
 #   - docs/ holds ideas and nothing else — markdown only, so nothing there can be a

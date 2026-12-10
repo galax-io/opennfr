@@ -1,7 +1,9 @@
 # "This one call must stay under 500 ms."
 #
-# The smallest thing the schema accepts: one requirement, one selector, one criterion.
-# Everything else in this directory is this document with more said about the same requests.
+# The smallest document the schema accepts: one requirement, one selector, and one criterion.
+# Because `loadtest.group.name` is omitted beside a named request, this selector matches only an
+# ungrouped `POST /checkout` call. The other documents in this directory build on the same shape
+# to cover different selections, multiple criteria, guards, and per-endpoint rules.
 
 apiVersion: opennfr.io/v1
 kind: RequirementSet

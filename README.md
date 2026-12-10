@@ -25,7 +25,10 @@ write a requirement, validate it, review it and keep it in version control. You 
 
 ## The problem
 
-Every load testing tool can assert a threshold. No two agree on how to say so:
+Every load testing tool lets you assert a threshold, but no two tools agree on
+how to express it. Moving a performance requirement from one tool to another
+forces you to rewrite it in a new grammar, with different metric names and a
+different definition of failure:
 
 ```javascript
 // k6
@@ -36,27 +39,40 @@ thresholds: { 'http_req_duration{name:checkout}': ['p(95)<500'] }
 - "p95 of Checkout>500ms, stop as failed"
 ```
 ```yaml
-# Keptn
+# Keptn v1 (slo.yaml)
 objectives: [{ sli: response_time_p95, pass: [{ criteria: ["<500"] }] }]
 ```
 
-Three grammars, three metric vocabularies, three notions of failure — and none survives a move to
-another tool.
+Three grammars, three metric vocabularies, and three notions of failure — none
+survives a move to another tool.
 
-The obvious existing answers were surveyed and none fits. OpenSLO describes a service in
-production over weeks with an error budget, not one run of minutes with a pass/fail gate. Keptn
-solves the CI gate with a vocabulary entirely its own. k6 thresholds, Taurus PassFail and
-gatling-picatinny's `assertionFromYaml` are tool-internal by construction. SLA4OAI is about
-contracts, not runs. What OpenNFR borrows from OpenSLO is deliberate — the Kubernetes-style
-envelope, the `op` values, the indicator/objective split — so that the two read alike on either
-side of a release.
+OpenNFR surveyed six existing formats and tool-specific mechanisms before
+defining a new schema. None fits a tool-agnostic, single-run load-test gate:
 
-One fact is worth knowing before designing anything on OpenTelemetry, and it is negative. **No
-load generator publishes semantic convention names.** OTLP output is common — k6, Locust,
-Artillery, Gatling Enterprise all have it — but it is a transport, not a vocabulary: k6 emits
-`k6_http_req_duration` in milliseconds where another tool names the same quantity something else
-in seconds. "The tool speaks OTel" does not mean "the tool is compatible". *(Checked against each
-tool's documentation, August 2026.)*
+| Tool or format | Scope and why it doesn't fit | Primary source | Verified |
+|---|---|---|---|
+| **OpenSLO** | Describes production service reliability over rolling or calendar time windows with an error budget (`budgetingMethod`), not a single load-test run's pass/fail gate. | [OpenSLO specification](https://openslo.com/specification/) | December 10, 2026 |
+| **Keptn** | Solves CI and deployment quality gates with its own vocabulary and scoring model: Keptn v1 (EOL December 22, 2023) uses `slo.yaml` with `objectives` and `total_score`, and the Kubernetes-native successor uses `KeptnEvaluation` and `AnalysisDefinition` custom resources. | [Keptn v1 SLO reference](https://v1.keptn.sh/docs/1.0.x/reference/files/slo/), [Keptn evaluations guide](https://keptn.sh/stable/docs/guides/evaluations/) | December 10, 2026 |
+| **k6 thresholds** | Tool-internal by construction: thresholds live in JavaScript `options.thresholds` inside the test script and reference k6 metric names, tag filters, and string expressions. | [k6 thresholds documentation](https://grafana.com/docs/k6/latest/using-k6/thresholds/) | December 10, 2026 |
+| **Taurus PassFail** | Tool-internal by construction: criteria live under Taurus's `passfail` reporting module and rely on Taurus KPI names (`avg-rt`, `p95`, `fail`, `hits`) and string grammar. | [Taurus Pass/Fail criteria documentation](https://gettaurus.org/docs/PassFail/) | December 10, 2026 |
+| **gatling-picatinny** | Tool-internal by construction: `assertionFromYaml` loaded Gatling-specific NFR YAML files directly into Gatling assertions. It has been deprecated since v1.18.0 and is slated for removal no earlier than v2.0.0 as part of an assertions API redesign. | [gatling-picatinny assertions documentation](https://github.com/galax-io/gatling-picatinny/blob/main/docs/assertions.md), [v1.18.0 release](https://github.com/galax-io/gatling-picatinny/releases/tag/v1.18.0) | December 10, 2026 |
+| **SLA4OAI** | Extends the OpenAPI Specification (`x-sla`) to define API service-level contracts, usage plans, quotas, and pricing, not load-test runs. | [SLA4OAI 1.0.0-Draft specification](https://github.com/isa-group/SLA4OAI-Specification/blob/main/versions/1.0.0-Draft.md) | December 10, 2026 |
+
+OpenNFR deliberately borrows three ideas from the
+[OpenSLO specification](https://openslo.com/specification/) — the
+Kubernetes-style envelope, the `op` values (`lt`, `lte`, `gt`, `gte`), and the
+indicator/objective split — so both formats read alike on either side of a
+release.
+
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> **No load generator publishes OpenTelemetry semantic convention names.** OTLP
+> output is common — k6, Locust, Artillery, and Gatling Enterprise all support
+> it — but OTLP is a transport, not a vocabulary. For example, k6 emits
+> `k6_http_req_duration` in milliseconds while another tool names the same
+> quantity differently in seconds. "The tool speaks OTel" doesn't mean "the
+> tool is compatible." *(Checked against each tool's documentation, August
+> 2026.)*
 
 ## A document
 
@@ -114,10 +130,17 @@ unit: ms                               # in what
 The last four keys are always there and are the entire grammar. There is no expression language and
 no `"p95 < 500ms"` string to parse.
 
-> **Why structure and not a string.** A grammar inside a specification has to be reimplemented,
-> identically, in every backend that reads it — and it never is. `{aggregation: p95, op: lte,
-> threshold: 500, unit: ms}` is more verbose than `"p95 < 500ms"` and needs no parser anybody can
-> get subtly wrong. This is exactly where Keptn and Taurus visibly struggle.
+<!-- prettier-ignore -->
+> [!NOTE]
+> **Why structure instead of a string:** Every backend that reads an embedded
+> string grammar must reimplement its parser identically, and implementations
+> rarely agree on edge cases. Writing `{aggregation: p95, op: lte, threshold:
+> 500, unit: ms}` is more verbose than `"p95 < 500ms"`, but you don't need a
+> custom parser to handle syntax rules such as
+> [Taurus PassFail's](https://gettaurus.org/docs/PassFail/) ban on spaces
+> around operators (and separate long form when a label contains a colon) or
+> [Keptn v1's](https://v1.keptn.sh/docs/1.0.x/reference/files/slo/) embedded
+> comparison strings in `slo.yaml`. *(Checked December 10, 2026.)*
 
 ### A requirement says which requests once
 
@@ -176,6 +199,11 @@ is involved — which is why there is no `error_rate` metric and never will be.
 
 ### The envelope
 
+Every OpenNFR document uses a Kubernetes-style envelope with four required
+top-level fields. Consumers use `apiVersion` to distinguish schema versions,
+and the structure gives operations teams a familiar layout they already
+recognize.
+
 ```yaml
 apiVersion: opennfr.io/v1     # required, this exact string
 kind: RequirementSet          # required, this exact string
@@ -183,15 +211,21 @@ metadata: {...}               # required
 spec: {...}                   # required
 ```
 
-Borrowed from Kubernetes. `apiVersion` is how a v2 is told apart from a v1 by a consumer that has to
-read both, and the shape is one every ops reader already recognises.
+The schema rejects unknown fields at the top level and at every nested object
+below it, with two open key maps that exist for distinct reasons:
 
-Unknown fields are rejected here and at every level below. The single exception is `selector`, whose
-keys are attribute names and cannot be enumerated in advance.
+- **`selector`** accepts arbitrary keys because its keys are attribute names
+  (borrowed from OpenTelemetry semantic conventions or minted under
+  `loadtest.*`) that can't be enumerated in advance.
+- **`annotations`** accepts arbitrary keys (with string values) because it's
+  the format's only extension point for free-form metadata that no OpenNFR
+  consumer reads. The `opennfr.io/` prefix is reserved.
 
-> **Why an unknown field is an error.** Under lenient parsing a misspelled `agregation:` silently
-> disables a criterion and turns the run green. That is the same silent lie as reporting success on
-> missing data, and it is forbidden for the same reason.
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> **Why unknown fields fail validation:** Under lenient parsing, a misspelled
+> key such as `agregation:` silently disables a criterion and reports a green
+> run. OpenNFR rejects unknown fields to prevent that silent false positive.
 
 ### `metadata`
 
@@ -409,11 +443,16 @@ Binary data prefixes only. Decimal ones (`kB`, `MB`) are deliberately absent: le
 `kB` coexist invites 2.4 % discrepancies. `{request}/s` rather than `rps`: unfamiliar, but it needs
 no separate dictionary of abbreviations.
 
-> **Why the unit is mandatory, and why the list is closed.** `0.1` without a unit reads equally well
-> as one tenth and one thousandth; OpenSLO answers that with two fields (`target` /
-> `targetPercent`), this format answers it with one. And a closed enumeration catches `mss` in your
-> editor rather than in a report — full UCUM would need a grammar parser to reject the same typo,
-> which is the string-DSL mistake wearing a different hat.
+<!-- prettier-ignore -->
+> [!NOTE]
+> **Why the unit is mandatory and the list is closed:** `0.1` without a unit
+> reads equally well as one-tenth and one-thousandth. Where the
+> [OpenSLO specification](https://openslo.com/specification/) answers that with
+> two fields (`target` in `[0.0, 1.0)` and `targetPercent` in `[0.0, 100)`,
+> checked December 10, 2026), OpenNFR answers it with one field plus a required
+> `unit`. Using a closed enumeration catches typos like `mss` in your editor
+> instead of in a report — full UCUM would require a grammar parser to reject
+> the same typo, repeating the string-DSL mistake.
 
 **A limitation, recorded rather than implied**: the schema does **not** check that a unit fits the
 aggregation. An error share written in `ms`, or a p95 of a duration in `{vu}`, validates. Part of
@@ -522,33 +561,43 @@ hidden: the corpus leans on a vocabulary no standard carries.
 
 ## Writing one
 
-Start from [`examples/`](examples/) and validate:
+Start from [`examples/`](examples/) and run the repository verification gate
+to validate your changes:
 
 ```bash
 bash scripts/verify.sh
 ```
 
-It needs `uv`, which brings `pyyaml` and `jsonschema` itself. The schema is an ordinary Draft 2020-12 file, so
-any validator in any language will do, and an editor with YAML schema support will complete the
-fields as you type — every definition carries `examples` for exactly that.
+The gate requires `uv`, which installs `pyyaml` and `jsonschema` automatically.
+Because the schema is a standard JSON Schema Draft 2020-12 file, you can use
+any validator in any language, and any editor with YAML schema support can
+autocomplete fields from each definition's `examples`.
 
-To validate one document without the repository:
+### Validate a document with only the schema file
+
+You don't need to clone the repository to validate a document. Place your YAML
+file and a local copy of
+[`requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json)
+in the same directory (or pass any path to the schema file as the second
+argument) and run:
 
 ```bash
 uv run --no-project --with 'pyyaml==6.0.3' --with 'jsonschema==4.26.0' python -I -c "
 import json, sys, yaml
 from jsonschema import Draft202012Validator as V
-schema = json.load(open('schema/opennfr.io/v1/requirementset.schema.json'))
-errors = sorted(V(schema).iter_errors(yaml.safe_load(open(sys.argv[1]))), key=lambda e: list(e.path))
+with open(sys.argv[2], encoding='utf-8') as sf, open(sys.argv[1], encoding='utf-8') as df:
+    schema = json.load(sf)
+    doc = yaml.safe_load(df)
+errors = sorted(V(schema).iter_errors(doc), key=lambda e: list(e.path))
 for e in errors:
     print('/'.join(map(str, e.path)) or '(root)', ':', e.message)
 sys.exit(1 if errors else 0)
-" my-requirements.yaml
+" my-requirements.yaml requirementset.schema.json
 ```
 
-It exits non-zero when the document is invalid, so `… && deploy` does what you expect. A
-validator that prints errors and returns success is the silent green this format argues
-against, and it would be an odd thing for this page to hand you.
+The command exits with a non-zero status code when the document is invalid, so
+chaining it with `&&` behaves as expected in CI. A validator that prints errors
+and exits `0` produces the silent green that OpenNFR is designed to prevent.
 
 ### What you will see when it is wrong
 
@@ -690,42 +739,49 @@ that has no access to the quantity it selects — but it is that issue's reading
 
 #### Aggregations
 
+Gatling maps each OpenNFR aggregation differently depending on whether the
+predicate measures a metric, counts requests directly, or evaluates a fraction.
+
 Over a metric:
 
-| | Gatling | |
+| Aggregation | Gatling | Status |
 |---|---|---|
 | any percentile the schema admits — `^p\d{1,2}(\.\d+)?$` | `responseTime.percentile(n)` | **can** — target is `Int` milliseconds, so a fractional millisecond is not representable |
 | `max`, `min` | `responseTime.max` / `.min` | **can** |
 | `avg` | `responseTime.mean` | **can** |
 | `stddev` | `responseTime.stdDev` | **can** |
-
-The statistic named is the one `loadtest.request.duration` resolves to. `loadtest.group.duration`
-takes the **same four rows** with `groupCumulatedResponseTime` in place of `responseTime` —
-`groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`, `.stdDev` — because both
-resolve to one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int, percentile, …)`, so
-the aggregations, the units and the integer target are shared and only the name differs. The rows
-are not repeated: one type, one set of rows, two names for the statistic. `scripts/verify.sh` holds
-the pair in `NATIVE` and the rows carry a placeholder for it.
-| `sum` | — | **cannot** — `responseTime` offers no sum and no arithmetic that would produce one |
-| `count` | — | **cannot** — none of the rows above is a count, and `allRequests.count` is the row *below*: it counts requests, not what a metric carries, and the two differ wherever a metric is not recorded for every request |
+| `sum` | — | **cannot** — `responseTime` offers no sum and no arithmetic that produces one |
+| `count` | — | **cannot** — none of the rows above is a count, and `allRequests.count` is the row *below*: it counts requests, not what a metric carries, and the two differ wherever a metric isn't recorded for every request |
 | `rate` | — | **cannot** — the same, one row down: `requestsPerSec` is a rate of requests, and no row here is a rate of a metric's own observations |
 
-The percentile row is the pattern and not a range, because a row is matched exactly and a range is
-not something a predicate matches. `p1`, `p10` and `p99.99` are all decidable from it, and all three
-are what the gate and `percentile(Double)` already accept. `p100` falls outside the pattern — the
-integer part is capped at two digits — and needs no row: the quantity it names, the slowest observed
-request, is `max`.
+The statistic named above is the one `loadtest.request.duration` resolves to.
+`loadtest.group.duration` takes the **same four `can` rows** with
+`groupCumulatedResponseTime` in place of `responseTime` —
+`groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`, and
+`.stdDev` — and shares the same three `cannot` rows. Both metrics resolve to
+one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int,
+percentile, …)`, so the aggregations, units, and integer target are shared and
+only the statistic name differs. The rows aren't repeated: one type, one set of
+rows, two names for the statistic. `scripts/verify.sh` holds the pair in
+`NATIVE`, and the rows carry a placeholder for it.
+
+The percentile row uses the pattern rather than a range because each row is
+matched exactly and a predicate can't match a range. `p1`, `p10`, and `p99.99`
+are all decidable from it, and the gate and `percentile(Double)` accept all
+three. `p100` falls outside the pattern — the integer part is capped at two
+digits — and needs no row because `max` already names the slowest observed
+request.
 
 Over the requests themselves, with no `metric` and no `bad`/`good`:
 
-| | Gatling | |
+| Aggregation | Gatling | Status |
 |---|---|---|
 | `count` | `allRequests.count` | **can** |
 | `rate` | `requestsPerSec` | **can** — a `Double` target |
 
 Over a fraction, with `bad` or `good`:
 
-| | Gatling | |
+| Aggregation | Gatling | Status |
 |---|---|---|
 | `rate` with `bad: {error.type: "*"}` | `failedRequests.percent` | **can** — percent, 0..100, not a 0..1 rate |
 | `count` with `bad: {error.type: "*"}` | `failedRequests.count` | **can** |
