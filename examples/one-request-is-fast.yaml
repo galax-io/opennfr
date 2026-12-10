@@ -1,7 +1,11 @@
-# "This one call must stay under 500 ms."
+# One request without an enclosing group must stay under 500 ms.
 #
-# The smallest thing the schema accepts: one requirement, one selector, one criterion.
-# Everything else in this directory is this document with more said about the same requests.
+# `one-request-is-fast.yaml` is the smallest document the schema accepts, containing
+# one requirement, one selector, and one criterion. Because `loadtest.group.name` is
+# omitted, the selector matches `POST /checkout` only when no group encloses the
+# request. The other examples in `examples/` select different sets of requests, such
+# as a request inside a group, every request pooled together, or every recorded
+# request position separately.
 
 apiVersion: opennfr.io/v1
 kind: RequirementSet

@@ -547,8 +547,15 @@ if not any(e.message == WANT_MESSAGE for e in V(schema).iter_errors(d)):
           f"which README.md quotes as the message for this mistake")
     rc = 1
 
+d = doc()
+d["metadata"]["annotations"]["custom.example/owner"] = "checkout"
+ann_errs = list(V(schema).iter_errors(d))
+if ann_errs:
+    print(f"  FAIL  an arbitrary key in metadata.annotations was rejected: {ann_errs[0].message}")
+    rc = 1
+
 if rc == 0:
-    print(f"  ok    {checked} embedded examples valid, {len(probes)} closures still reject")
+    print(f"  ok    {checked} embedded examples valid, {len(probes)} closures still reject, arbitrary annotation key accepted")
 sys.exit(rc)
 SELFCHECK
 fi
@@ -1237,6 +1244,142 @@ elif missing == 0:
     print(f"  ok    no dangling internal links ({found} checked)")
 sys.exit(1 if missing else 0)
 LINKS
+fi
+
+# ---------------------------------------------------------------------------
+section "README tables are valid GFM"
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the README table gate cannot run"
+else
+  uv run --no-project python -I - <<'TABLES' || fail=1
+import re, sys
+sys.path.insert(0, "scripts")
+import mdlinks
+
+PIPE_LINE = re.compile(r"^ {0,3}\|")
+DELIM_CELL = re.compile(r"^\s*:?-+:?\s*$")
+
+def split_cells(line):
+    """Split a GFM table row into cells on unescaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        bs = 0
+        j = len(s) - 2
+        while j >= 0 and s[j] == "\\":
+            bs += 1
+            j -= 1
+        if bs % 2 == 0:
+            s = s[:-1]
+    cells, cur, bs = [], [], 0
+    for ch in s:
+        if ch == "\\":
+            bs += 1
+            cur.append(ch)
+        elif ch == "|" and bs % 2 == 0:
+            cells.append("".join(cur))
+            cur, bs = [], 0
+        else:
+            bs = 0
+            cur.append(ch)
+    cells.append("".join(cur))
+    return cells
+
+def is_delimiter_row(line):
+    """Return True when line is a valid GFM table delimiter row."""
+    if "|" not in line:
+        return False
+    cells = split_cells(line)
+    return bool(cells) and all(DELIM_CELL.match(c) for c in cells)
+
+def scan_tables(text):
+    """Return (table_count, orphaned_pipe_lines) for GFM tables outside fenced code blocks."""
+    lines = text.splitlines()
+    in_fence = [False] * len(lines)
+    fence = None
+    for idx, line in enumerate(lines):
+        if fence is None:
+            m = mdlinks.FENCE_OPEN.match(line)
+            if m and not (m.group("fence")[0] == "`" and "`" in m.group("info")):
+                fence = (m.group("fence")[0], len(m.group("fence")))
+                in_fence[idx] = True
+        else:
+            in_fence[idx] = True
+            char, width = fence
+            m = mdlinks.FENCE_OPEN.match(line)
+            if (
+                m
+                and m.group("fence")[0] == char
+                and len(m.group("fence")) >= width
+                and not m.group("info").strip()
+            ):
+                fence = None
+
+    tables = 0
+    orphans = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        if in_fence[i]:
+            i += 1
+            continue
+        if (
+            "|" in lines[i]
+            and i + 1 < n
+            and not in_fence[i + 1]
+            and is_delimiter_row(lines[i + 1])
+            and len(split_cells(lines[i])) == len(split_cells(lines[i + 1]))
+        ):
+            tables += 1
+            i += 2
+            while i < n and not in_fence[i] and PIPE_LINE.match(lines[i]):
+                i += 1
+            continue
+        if PIPE_LINE.match(lines[i]):
+            orphans.append((i + 1, lines[i]))
+        i += 1
+    return tables, orphans
+
+SELFTEST = [
+    ("| A | B |\n|---|---|\n| 1 | 2 |\n", 1, [], "valid GFM table passes"),
+    ("| A | B |\n|---|---|\n| 1 | 2 |\n\nProse.\n| 3 | 4 |\n| 5 | 6 |\n", 1, [6, 7],
+     "pipe rows after prose interruption are caught"),
+    ("| orphan | row |\n", 0, [1], "lone pipe row with no header is caught"),
+    ("| A | B |\n|---|---|---|\n| 1 | 2 |\n", 0, [1, 2, 3],
+     "mismatched header and delimiter column count is caught"),
+    ("```text\n| not | a | table |\n```\n", 0, [], "pipe row inside fenced code block is ignored"),
+    ("| A | B |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n", 1, [5],
+     "pipe row after blank line closing a table is caught"),
+]
+if len(SELFTEST) < 6:
+    print(f"  FAIL  table scanner selftest shrunk to {len(SELFTEST)} cases")
+    sys.exit(1)
+for sample, want_tables, want_lines, why in SELFTEST:
+    got_tables, got_orphans = scan_tables(sample)
+    got_lines = [ln for ln, _ in got_orphans]
+    if got_tables != want_tables or got_lines != want_lines:
+        print(f"  FAIL  table scanner selftest failed ({why}): expected ({want_tables}, {want_lines}), got ({got_tables}, {got_lines})")
+        sys.exit(1)
+
+try:
+    text = open("README.md", encoding="utf-8").read()
+except (OSError, UnicodeDecodeError) as e:
+    print(f"  FAIL  README.md: cannot be read as UTF-8 ({e})")
+    sys.exit(1)
+
+tables, orphans = scan_tables(text)
+if tables < 10:
+    print(f"  FAIL  README.md: found only {tables} tables, expected at least 10")
+    sys.exit(1)
+rc = 0
+for ln, content in orphans:
+    print(f"  FAIL  README.md:{ln} starts with '|' outside a GFM table: {content[:80]}")
+    rc = 1
+if rc == 0:
+    print(f"  ok    README.md: {tables} GFM tables valid, 0 pipe lines outside tables ({len(SELFTEST)} probes hold)")
+sys.exit(rc)
+TABLES
 fi
 
 # ---------------------------------------------------------------------------
