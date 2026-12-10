@@ -409,6 +409,15 @@ if base_errs:
     print("  FAIL  every probe below is meaningless until the base document validates unmutated")
     sys.exit(1)
 
+# Both open key maps must remain open: arbitrary attribute keys in `selector` and arbitrary
+# string-valued keys in `annotations` are accepted (not rejected by additionalProperties: false).
+open_annotations = doc()
+open_annotations["metadata"]["annotations"]["example.org/owner"] = "checkout-team"
+for e in V(schema).iter_errors(open_annotations):
+    where = "/".join(map(str, e.path)) or "(root)"
+    print(f"  FAIL  {path}: arbitrary key in metadata.annotations was rejected at {where}: {e.message}")
+    rc = 1
+
 probes = {}
 d = doc(); d["metadata"]["nope"] = "x";                       probes["unknown field on metadata"] = d
 d = doc(); d["spec"]["requirements"][0]["nope"] = "x";        probes["unknown field on a requirement"] = d
@@ -1173,6 +1182,145 @@ if rc == 0:
           f"{len(PAIRING_RENDERS)} still rendered")
 sys.exit(rc)
 GATLING
+fi
+
+# ---------------------------------------------------------------------------
+section "README tables are well-formed GFM"
+# A line starting with `|` outside a GFM table renders as literal pipes instead of a table row.
+# In GFM, a table begins with a header row immediately followed by a delimiter row of matching
+# column count and ends at the first blank or non-table line.
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the GFM table gate cannot run"
+else
+  uv run --no-project python -I - <<'GFMTABLES' || fail=1
+import re, sys
+
+FENCE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+DELIM_CELL_RE = re.compile(r"^:?-+:?$")
+
+
+def split_cells(line):
+    """Split a GFM pipe-prefixed row into cells, honoring backslash-escaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith(r"\|"):
+        s = s[:-1]
+    return re.split(r"(?<!\\)\|", s)
+
+
+def is_delimiter_row(line):
+    """True when `line` is a valid GFM table delimiter row."""
+    if "|" not in line:
+        return False
+    cells = [c.strip() for c in split_cells(line)]
+    return bool(cells) and all(DELIM_CELL_RE.match(c) for c in cells)
+
+
+def find_orphan_pipe_lines(text):
+    """Return (orphans, table_count) for lines starting with `|` outside GFM tables."""
+    lines = text.splitlines()
+    orphans = []
+    tables = 0
+    in_table = False
+    fence_char = None
+    fence_len = 0
+    i = 0
+
+    while i < len(lines):
+        line = lines[i]
+        if fence_char is not None:
+            m = re.match(rf"^[ ]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line)
+            if m:
+                fence_char = None
+                fence_len = 0
+            i += 1
+            continue
+
+        fm = FENCE_RE.match(line)
+        if fm:
+            marker = fm.group(1)
+            # Backtick info strings may not contain backticks (CommonMark § 4.5).
+            if marker[0] == "~" or "`" not in line[fm.end():]:
+                in_table = False
+                fence_char = marker[0]
+                fence_len = len(marker)
+                i += 1
+                continue
+
+        if line.lstrip().startswith("|"):
+            if in_table:
+                i += 1
+                continue
+            if (
+                i + 1 < len(lines)
+                and is_delimiter_row(lines[i + 1])
+                and len(split_cells(line)) == len(split_cells(lines[i + 1]))
+            ):
+                tables += 1
+                in_table = True
+                i += 2
+                continue
+            orphans.append((i + 1, line))
+            i += 1
+            continue
+
+        in_table = False
+        i += 1
+
+    return orphans, tables
+
+
+def selftest():
+    """Verify the GFM table detector catches broken tables and accepts valid ones."""
+    errors = []
+    ok_orphans, ok_tables = find_orphan_pipe_lines("| a | b |\n|---|---|\n| 1 | 2 |\n")
+    if ok_orphans or ok_tables != 1:
+        errors.append(f"valid table misread: orphans={ok_orphans}, tables={ok_tables}")
+
+    split_orphans, split_tables = find_orphan_pipe_lines(
+        "| a | b |\n|---|---|\n| 1 | 2 |\n\nProse interrupting the table.\n| 3 | 4 |\n| 5 | 6 |\n"
+    )
+    if [n for n, _ in split_orphans] != [6, 7] or split_tables != 1:
+        errors.append(f"split table misread: orphans={split_orphans}, tables={split_tables}")
+
+    fenced_orphans, fenced_tables = find_orphan_pipe_lines("```text\n| not a table |\n```\n")
+    if fenced_orphans or fenced_tables != 0:
+        errors.append(f"fenced pipe line misread: orphans={fenced_orphans}, tables={fenced_tables}")
+
+    lone_orphans, _ = find_orphan_pipe_lines("| orphan | row |\n")
+    if [n for n, _ in lone_orphans] != [1]:
+        errors.append(f"standalone pipe line misread: orphans={lone_orphans}")
+
+    mismatch_orphans, _ = find_orphan_pipe_lines("| a | b |\n|---|---|---|\n| 1 | 2 |\n")
+    if [n for n, _ in mismatch_orphans] != [1, 2, 3]:
+        errors.append(f"column mismatch misread: orphans={mismatch_orphans}")
+    return errors
+
+
+wrong = selftest()
+for m in wrong:
+    print(f"  FAIL  the GFM table checker is wrong: {m}")
+if wrong:
+    sys.exit(1)
+
+text = open("README.md", encoding="utf-8").read()
+orphans, tables = find_orphan_pipe_lines(text)
+TABLES_FLOOR = 15
+if tables < TABLES_FLOOR:
+    print(
+        f"  FAIL  README.md: scanned {tables} GFM tables, expected at least {TABLES_FLOOR} — "
+        f"the table scan is reading less than it was written to read"
+    )
+    sys.exit(1)
+
+if orphans:
+    for lineno, content in orphans:
+        print(f"  FAIL  README.md:{lineno}: line starts with `|` outside a GFM table: {content[:80]}")
+    sys.exit(1)
+
+print(f"  ok    README.md: all pipe-prefixed lines are inside GFM tables ({tables} tables checked)")
+GFMTABLES
 fi
 
 # ---------------------------------------------------------------------------
