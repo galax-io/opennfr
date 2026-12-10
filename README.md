@@ -13,7 +13,7 @@ an attempt to write it down once, in a form a schema can check and a person can 
 |---|---|
 | **The schema** | [`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) — one file, [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/schema). It decides; this page explains |
 | **A validated corpus** | [`examples/`](examples/) — checked against the schema on every commit, so this page cannot drift away from what the schema accepts |
-| **A gate** | `bash scripts/verify.sh` — the schema, the corpus, the links and the language |
+| **A gate** | `bash scripts/verify.sh` — the schema, the corpus, the README tables, the links and the language |
 
 **What does not exist**: nothing reads a document yet. There is no renderer that turns a
 requirement into a load generator's own assertions, and no implementation in any language. You can
@@ -36,27 +36,50 @@ thresholds: { 'http_req_duration{name:checkout}': ['p(95)<500'] }
 - "p95 of Checkout>500ms, stop as failed"
 ```
 ```yaml
-# Keptn
+# Keptn v1 (slo.yaml)
 objectives: [{ sli: response_time_p95, pass: [{ criteria: ["<500"] }] }]
 ```
 
 Three grammars, three metric vocabularies, three notions of failure — and none survives a move to
 another tool.
 
-The obvious existing answers were surveyed and none fits. OpenSLO describes a service in
-production over weeks with an error budget, not one run of minutes with a pass/fail gate. Keptn
-solves the CI gate with a vocabulary entirely its own. k6 thresholds, Taurus PassFail and
-gatling-picatinny's `assertionFromYaml` are tool-internal by construction. SLA4OAI is about
-contracts, not runs. What OpenNFR borrows from OpenSLO is deliberate — the Kubernetes-style
-envelope, the `op` values, the indicator/objective split — so that the two read alike on either
-side of a release.
+The obvious existing answers were surveyed and none fits (each checked against primary
+documentation on 2026-12-10):
+
+- **OpenSLO** ([v1 SLO schema](https://openslo.com/schema/v1/slo/), checked 2026-12-10) describes a
+  service in production over a rolling or calendar `timeWindow` with an error budget
+  (`budgetingMethod`), not a single load-test run with a pass/fail gate. What OpenNFR borrows from
+  OpenSLO is deliberate — the Kubernetes-style envelope, the `op` values (`lt`, `lte`, `gt`,
+  `gte`), and the `good`/`bad` ratio framing — so that the two read alike on either side of a
+  release.
+- **Keptn** ([Keptn v1 `slo.yaml`](https://v1.keptn.sh/docs/1.0.x/reference/files/slo/) — EOL
+  2023-12-22 — and [Keptn `AnalysisDefinition` CRD](https://keptn.sh/stable/docs/reference/crd-reference/analysisdefinition/),
+  checked 2026-12-10) addresses CI quality gates with a vocabulary entirely its own, first via
+  `slo.yaml` objectives and string criteria and later via Kubernetes CRDs.
+- **k6 thresholds** ([k6 Thresholds docs](https://grafana.com/docs/k6/latest/using-k6/thresholds/),
+  checked 2026-12-10) are embedded in k6 test scripts over k6's own metric names and tag filters,
+  making them tool-internal by construction.
+- **Taurus PassFail** ([Taurus Pass/Fail Criteria docs](https://gettaurus.org/docs/PassFail/),
+  checked 2026-12-10) defines pass/fail rules in Taurus's own string grammar over Taurus KPI
+  subjects, making them tool-internal by construction.
+- **gatling-picatinny's `assertionFromYaml`**
+  ([Assertions docs](https://github.com/galax-io/gatling-picatinny/blob/main/docs/assertions.md),
+  [v1.18.0 release](https://github.com/galax-io/gatling-picatinny/releases/tag/v1.18.0), checked
+  2026-12-10) was tool-internal to Gatling by construction and has been deprecated since v1.18.0
+  (slated for removal no earlier than 2.0.0 as part of an assertions API redesign).
+- **SLA4OAI** ([1.0.0-Draft specification](https://github.com/isa-group/SLA4OAI-Specification/blob/master/versions/1.0.0-Draft.md),
+  checked 2026-12-10) extends OpenAPI (`x-sla`) to describe API service-level agreements — usage
+  plans, quotas, and limitations — which are contracts, not load-test runs.
 
 One fact is worth knowing before designing anything on OpenTelemetry, and it is negative. **No
-load generator publishes semantic convention names.** OTLP output is common — k6, Locust,
-Artillery, Gatling Enterprise all have it — but it is a transport, not a vocabulary: k6 emits
-`k6_http_req_duration` in milliseconds where another tool names the same quantity something else
-in seconds. "The tool speaks OTel" does not mean "the tool is compatible". *(Checked against each
-tool's documentation, August 2026.)*
+load generator publishes semantic convention names.** OTLP output is common —
+[k6](https://grafana.com/docs/k6/latest/results-output/real-time/opentelemetry/),
+[Locust](https://docs.locust.io/en/stable/telemetry.html),
+[Artillery](https://www.artillery.io/docs/observability), and
+[Gatling Enterprise](https://docs.gatling.io/integrations/observability-tools/otel/) all have it —
+but it is a transport, not a vocabulary: k6 emits `k6_http_req_duration` in milliseconds where
+another tool names the same quantity something else in seconds. "The tool speaks OTel" does not
+mean "the tool is compatible". *(Checked against each tool's documentation, 2026-12-10.)*
 
 ## A document
 
@@ -117,7 +140,8 @@ no `"p95 < 500ms"` string to parse.
 > **Why structure and not a string.** A grammar inside a specification has to be reimplemented,
 > identically, in every backend that reads it — and it never is. `{aggregation: p95, op: lte,
 > threshold: 500, unit: ms}` is more verbose than `"p95 < 500ms"` and needs no parser anybody can
-> get subtly wrong. This is exactly where Keptn and Taurus visibly struggle.
+> get subtly wrong. Both Keptn v1's criteria strings and Taurus's PassFail expressions require a
+> custom string parser (see § *The problem*).
 
 ### A requirement says which requests once
 
@@ -186,8 +210,10 @@ spec: {...}                   # required
 Borrowed from Kubernetes. `apiVersion` is how a v2 is told apart from a v1 by a consumer that has to
 read both, and the shape is one every ops reader already recognises.
 
-Unknown fields are rejected here and at every level below. The single exception is `selector`, whose
-keys are attribute names and cannot be enumerated in advance.
+Unknown fields are rejected here and at every level below. Two maps are intentionally open, for
+different reasons: `selector`, whose keys are attribute names that cannot be enumerated in advance,
+and `metadata.annotations`, which holds free-form string metadata as the format's sole extension
+point.
 
 > **Why an unknown field is an error.** Under lenient parsing a misspelled `agregation:` silently
 > disables a criterion and turns the run green. That is the same silent lie as reporting success on
@@ -410,10 +436,11 @@ Binary data prefixes only. Decimal ones (`kB`, `MB`) are deliberately absent: le
 no separate dictionary of abbreviations.
 
 > **Why the unit is mandatory, and why the list is closed.** `0.1` without a unit reads equally well
-> as one tenth and one thousandth; OpenSLO answers that with two fields (`target` /
-> `targetPercent`), this format answers it with one. And a closed enumeration catches `mss` in your
-> editor rather than in a report — full UCUM would need a grammar parser to reject the same typo,
-> which is the string-DSL mistake wearing a different hat.
+> as one tenth and one thousandth; [OpenSLO v1](https://openslo.com/schema/v1/slo/) answers that
+> with two mutually exclusive fields (`target` / `targetPercent`, checked 2026-12-10), while this
+> format answers it with one. And a closed enumeration catches `mss` in your editor rather than in a
+> report — full UCUM would need a grammar parser to reject the same typo, which is the string-DSL
+> mistake wearing a different hat.
 
 **A limitation, recorded rather than implied**: the schema does **not** check that a unit fits the
 aggregation. An error share written in `ms`, or a p95 of a duration in `{vu}`, validates. Part of
@@ -532,18 +559,19 @@ It needs `uv`, which brings `pyyaml` and `jsonschema` itself. The schema is an o
 any validator in any language will do, and an editor with YAML schema support will complete the
 fields as you type — every definition carries `examples` for exactly that.
 
-To validate one document without the repository:
+To validate one document using only a copy of the schema file (outside the repository), pass the
+document and the schema path:
 
 ```bash
 uv run --no-project --with 'pyyaml==6.0.3' --with 'jsonschema==4.26.0' python -I -c "
 import json, sys, yaml
 from jsonschema import Draft202012Validator as V
-schema = json.load(open('schema/opennfr.io/v1/requirementset.schema.json'))
-errors = sorted(V(schema).iter_errors(yaml.safe_load(open(sys.argv[1]))), key=lambda e: list(e.path))
+schema = json.load(open(sys.argv[2], encoding='utf-8'))
+errors = sorted(V(schema).iter_errors(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))), key=lambda e: list(e.path))
 for e in errors:
     print('/'.join(map(str, e.path)) or '(root)', ':', e.message)
 sys.exit(1 if errors else 0)
-" my-requirements.yaml
+" my-requirements.yaml requirementset.schema.json
 ```
 
 It exits non-zero when the document is invalid, so `… && deploy` does what you expect. A
@@ -698,17 +726,17 @@ Over a metric:
 | `max`, `min` | `responseTime.max` / `.min` | **can** |
 | `avg` | `responseTime.mean` | **can** |
 | `stddev` | `responseTime.stdDev` | **can** |
-
-The statistic named is the one `loadtest.request.duration` resolves to. `loadtest.group.duration`
-takes the **same four rows** with `groupCumulatedResponseTime` in place of `responseTime` —
-`groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`, `.stdDev` — because both
-resolve to one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int, percentile, …)`, so
-the aggregations, the units and the integer target are shared and only the name differs. The rows
-are not repeated: one type, one set of rows, two names for the statistic. `scripts/verify.sh` holds
-the pair in `NATIVE` and the rows carry a placeholder for it.
 | `sum` | — | **cannot** — `responseTime` offers no sum and no arithmetic that would produce one |
 | `count` | — | **cannot** — none of the rows above is a count, and `allRequests.count` is the row *below*: it counts requests, not what a metric carries, and the two differ wherever a metric is not recorded for every request |
 | `rate` | — | **cannot** — the same, one row down: `requestsPerSec` is a rate of requests, and no row here is a rate of a metric's own observations |
+
+The statistic named in the **can** rows is the one `loadtest.request.duration` resolves to.
+`loadtest.group.duration` takes the **same four can rows** with `groupCumulatedResponseTime` in
+place of `responseTime` — `groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`,
+`.stdDev` — because both resolve to one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev:
+Int, percentile, …)`, so the aggregations, the units and the integer target are shared and only the
+name differs. The rows are not repeated: one type, one set of rows, two names for the statistic.
+`scripts/verify.sh` holds the pair in `NATIVE` and the rows carry a placeholder for it.
 
 The percentile row is the pattern and not a range, because a row is matched exactly and a range is
 not something a predicate matches. `p1`, `p10` and `p99.99` are all decidable from it, and all three

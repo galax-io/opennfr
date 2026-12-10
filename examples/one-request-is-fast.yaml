@@ -1,7 +1,8 @@
 # "This one call must stay under 500 ms."
 #
 # The smallest thing the schema accepts: one requirement, one selector, one criterion.
-# Everything else in this directory is this document with more said about the same requests.
+# The other documents in this directory build on this same shape — adding multiple criteria,
+# group hierarchies, quantified selectors, and guards — each selecting its own set of requests.
 
 apiVersion: opennfr.io/v1
 kind: RequirementSet
