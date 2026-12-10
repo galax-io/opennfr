@@ -168,7 +168,7 @@ target brackets for you, and it is absent for the reason the rest of this regist
 nothing emits is a vocabulary of one.
 
 **The rest of the registry** stays an idea. Four of its names are not ideas any more:
-`loadtest.request.name` and `loadtest.group.name`, which every published example depends on, and
+`loadtest.request.name` and `loadtest.group.name`, which the published examples depend on, and
 since v0.8.0 `loadtest.request.duration` and `loadtest.group.duration`. `README.md` defines all four
 and records the debt.
 
