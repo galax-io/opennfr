@@ -1240,6 +1240,137 @@ LINKS
 fi
 
 # ---------------------------------------------------------------------------
+section "README tables are well-formed"
+# Every README.md line starting with `|` outside a fenced code block must belong to a valid
+# GFM table (a header row immediately followed by a matching delimiter row, then contiguous
+# body rows). A stray `|` line renders as literal pipes instead of a table row.
+if ! command -v uv >/dev/null 2>&1; then
+  bad "uv not found — the README table gate cannot run"
+else
+  uv run --no-project python -I - <<'TABLES' || fail=1
+import re, sys
+sys.path.insert(0, "scripts")
+import mdlinks
+
+PIPE_LINE = re.compile(r"^ {0,3}\|")
+DELIM_CELL = re.compile(r"^\s*:?-{1,}:?\s*$")
+
+def _cells(line):
+    """Split a GFM pipe row into cells, respecting escaped pipes."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        bs = 0
+        k = len(s) - 2
+        while k >= 0 and s[k] == "\\":
+            bs += 1
+            k -= 1
+        if bs % 2 == 0:
+            s = s[:-1]
+    cells, cur = [], []
+    i, n = 0, len(s)
+    while i < n:
+        if s[i] == "\\" and i + 1 < n and s[i + 1] == "|":
+            cur.append("|")
+            i += 2
+        elif s[i] == "|":
+            cells.append("".join(cur))
+            cur = []
+            i += 1
+        else:
+            cur.append(s[i])
+            i += 1
+    cells.append("".join(cur))
+    return cells
+
+def _is_delim(line):
+    if not PIPE_LINE.match(line):
+        return False
+    cells = _cells(line)
+    return bool(cells) and all(DELIM_CELL.match(c) for c in cells)
+
+def scan_tables(text):
+    """Return (stray_line_numbers, table_count, row_count) for GFM tables in text."""
+    lines = mdlinks.strip_code(text).splitlines()
+    strays = []
+    tables = 0
+    rows = 0
+    in_table = False
+    i, n = 0, len(lines)
+    while i < n:
+        line = lines[i]
+        if in_table:
+            if PIPE_LINE.match(line):
+                rows += 1
+                i += 1
+                continue
+            in_table = False
+        if PIPE_LINE.match(line):
+            if (
+                not _is_delim(line)
+                and i + 1 < n
+                and _is_delim(lines[i + 1])
+                and len(_cells(line)) == len(_cells(lines[i + 1]))
+            ):
+                tables += 1
+                rows += 2
+                in_table = True
+                i += 2
+                continue
+            strays.append(i + 1)
+        i += 1
+    return strays, tables, rows
+
+SELFTEST = [
+    ("| A | B |\n|---|---|\n| 1 | 2 |\n", [], "a plain GFM table passes"),
+    ("| A | B | C |\n|:---|---:|:---:|\n| 1 | 2 | 3 |\n", [], "alignment colons pass"),
+    ("| `a|b` | C |\n|---|---|\n| `x|y` | z |\n", [], "pipes inside inline code do not break column counts"),
+    ("```text\n| not a table\n```\n", [], "pipes inside fenced code blocks are ignored"),
+    ("| A | B |\n|---|---|\n| 1 | 2 |\n\nParagraph.\n| 3 | 4 |\n| 5 | 6 |\n", [6, 7],
+     "rows split from a table by a paragraph fail"),
+    ("| orphan | row |\n", [1], "a lone pipe line fails"),
+    ("| A | B |\n|---|---|---|\n| 1 | 2 |\n", [1, 2, 3],
+     "a column count mismatch between header and delimiter fails"),
+    ("|---|---|\n| 1 | 2 |\n", [1, 2], "a delimiter without a header fails"),
+    ("Prose line.\n| 1 | 2 |\n", [2], "a pipe line immediately after prose fails"),
+]
+if len(SELFTEST) < 9:
+    print(f"  FAIL  table scanner selftest shrunk to {len(SELFTEST)} fixtures")
+    sys.exit(1)
+for sample, want, why in SELFTEST:
+    got, _, _ = scan_tables(sample)
+    if got != want:
+        print(f"  FAIL  table scanner selftest ({why}): expected {want}, got {got}")
+        sys.exit(1)
+
+path = "README.md"
+try:
+    raw = open(path, encoding="utf-8").read()
+except (OSError, UnicodeDecodeError) as e:
+    print(f"  FAIL  {path}: cannot be read as UTF-8 ({e})")
+    sys.exit(1)
+
+strays, tables, rows = scan_tables(raw)
+raw_lines = raw.splitlines()
+rc = 0
+for lineno in strays:
+    print(f"  FAIL  {path}:{lineno}: line starts with `|` outside a GFM table: {raw_lines[lineno - 1]}")
+    rc = 1
+
+MIN_TABLES = 10
+if tables < MIN_TABLES:
+    print(f"  FAIL  {path}: found {tables} GFM tables, expected at least {MIN_TABLES}")
+    rc = 1
+
+if rc == 0:
+    print(f"  ok    {path}: {tables} GFM tables ({rows} rows), no stray pipe lines "
+          f"({len(SELFTEST)} selftest fixtures pass)")
+sys.exit(rc)
+TABLES
+fi
+
+# ---------------------------------------------------------------------------
 section "docs/ is isolated"
 # Constitution Principle VIII, all three clauses, checked rather than asserted:
 #   - docs/ holds ideas and nothing else — markdown only, so nothing there can be a
