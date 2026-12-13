@@ -210,7 +210,7 @@ Making `count` and `rate` beside a `metric` **invalid in the schema** — propos
 to remove the ambiguity at its source, and rejected in v0.6.0: the shape denotes how many
 observations of the metric the selection carries, which is not how many requests it carries wherever
 the metric is not recorded for every request, and narrowing the schema to a target's reach is what
-the constitution's compatibility constraints forbid. It would also have put this shape on the far side of a
+the constitution's Principle IX forbids. It would also have put this shape on the far side of a
 line the format draws everywhere else: `sum`, `neq` and `http.route` are refused by the reach tables
 and valid in the schema, and no principle distinguishes this one from them.
 What would reverse it: no surveyed target computing a per-metric observation count, checked against

@@ -1,26 +1,9 @@
-<!--
-SYNC IMPACT REPORT
-==================
-Version change: 4.0.0 -> 4.1.0
+# opennfr Constitution
 
-Bump rationale: MINOR, Principle III (No Silent Green, NON-NEGOTIABLE) is materially expanded
-with canonical Test-Driven Development obligations and the documentation-only comments rule, backed
-by `.specify/memory/tdd-profile.md`.
+## Scope
 
-Sections materially changed:
-  - Principle III (No Silent Green) — adds explicit TDD red-green-refactor, test-first task ordering,
-    acceptance-test coverage, test-strength verification, and documentation-only comments rules.
-
-Numbers: no principle is removed. VII remains the only withdrawn number.
-
-Templates and docs reviewed:
-  ✅ .specify/templates/plan-template.md   — no change needed
-  ✅ .specify/templates/spec-template.md   — no change needed
-  ✅ .specify/templates/tasks-template.md  — no change needed
-  ✅ .specify/templates/checklist-template.md — no change needed
--->
-
-# OpenNFR Constitution
+This repository owns the OpenNFR format for load testing requirements: its JSON Schema, the document that describes
+every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
 
 ## Core Principles
 
@@ -36,6 +19,11 @@ harder to withdraw than a feature.
 - Renaming a term MUST update `GLOSSARY.md` in the same change, and the entry MUST record
   what the old term got wrong. The argument for a rename lives in its issue.
 - Naming disagreements MUST be argued in an issue before files change.
+- Every change to a term MUST update `GLOSSARY.md` in the same change, and a change that contradicts a decision
+  recorded in `GLOSSARY.md` MUST amend that entry.
+- Any OpenTelemetry name the format borrows and any field name that appears in a published example are
+  compatibility-sensitive: they MUST NOT change without an issue that argued the change, and a `GLOSSARY.md` entry
+  recording the alternative that was rejected.
 
 **Rationale**: every added word is a permanent cost paid by every reader and every
 implementation. The surveyed formats did not fail for lack of features; they became
@@ -63,37 +51,35 @@ traces of the same run without glue.
 
 Nothing may report success by omission.
 
+- Every behavior change is driven by a test that failed first, run via the verified commands in
+  `.specify/memory/tdd-profile.md`: a test exists and has been observed failing, for the right
+  reason, before the code that makes it pass; failure output is recorded in
+  `specs/<feature>/tdd/cycle-log.md`.
+- Test tasks are not optional: `tasks.md` places each behavior's test task before its
+  implementation task, and the implementation task is not started until the test is red.
+- Tests are never weakened, skipped, deleted, or filtered out to reach green. When a test
+  and the code disagree, `spec.md` decides which is wrong.
+- Every acceptance criterion in `spec.md` has at least one acceptance test that exercises the
+  real entry point.
+- Refactoring happens only on a green suite while keeping behavior tests intact.
+- Test strength is verified, not assumed: mutation testing on the changed files where a
+  mutation tool exists, and a deliberate-mutant spot check where it does not.
+- A schema rule and a gate check are behaviour like code: each is driven by a test observed failing first, and when a
+  test and the gate disagree, `spec.md` decides which is wrong.
+- Refactoring MUST NOT change a test in the same commit as a behavior change.
 - An unknown field in an input document MUST be a parse error, not an ignored key.
 - Any check that cannot run MUST fail rather than skip, and any check that scanned nothing MUST
   say so. A suite that skips reads exactly like a suite that passes.
 - Any artifact nothing validates MUST say so in its own text.
-- Every behavior, schema, or gate change is driven by a test that failed first:
-  - A test MUST exist and be observed failing, for the right reason, before the code, schema rule,
-    or gate check that makes it pass; failure output is recorded in `specs/<feature>/tdd/cycle-log.md`.
-  - Test tasks are not optional: `tasks.md` MUST place each behavior's test task before its
-    implementation task, and the implementation task MUST NOT start until the test is red.
-  - Tests MUST NEVER be weakened, skipped, deleted, or filtered out to reach green. When a test and
-    the implementation or gate disagree, `spec.md` decides which is wrong.
-  - Every acceptance criterion in `spec.md` MUST have at least one acceptance test that exercises
-    the real entry point.
-  - Refactoring happens only on a green suite, and MUST NOT change a test in the same commit as a
-    behavior change.
-  - Test strength MUST be verified, not assumed: mutation testing on the changed files where a
-    mutation tool exists, and a deliberate-mutant spot check where it does not.
-- **Documentation-only comments:** Code comments MUST be used strictly for documentation (public API docs, docstrings, generated or contract documentation). Comments MUST NEVER be used to explain hacks, workarounds, or unclear code — fix the underlying code or design instead.
+- The gate MUST NOT be weakened to let a change pass; a weakening that is meant is justified where the change is
+  reviewed, not in the script.
+- Comments MUST be used strictly for documentation (public API docs, docstrings, generated or
+  contract documentation), and say why, not what. They MUST NEVER explain hacks, workarounds,
+  or unclear code — fix the underlying code or design instead.
 
 **Rationale**: this is the failure mode the entire format exists to address. A load test that
 under-delivered its load shows green thresholds and a false verdict, and no surveyed format
 catches it. A project built to fix that must not reproduce it.
-
-3.0.0 cut this principle to three obligations, and the cut is the principle applied to itself.
-The clauses removed governed rendering a document into a target's assertions, what a target's
-description must declare, and where a target can pass on absent data — none of which any artifact
-in this repository does or contains. An obligation on machinery nobody has built cannot be
-broken, and a rule that cannot be broken reads, to anyone opening the file, as though the
-guarantee were being enforced somewhere. What survives is the part this repository can actually
-violate: a gate that skips, a check that scanned nothing, an artifact claiming a validation that
-does not happen. All three have happened here.
 
 ### IV. Honest Status
 
@@ -118,7 +104,7 @@ contributions and, worse, invites someone to build against names that will chang
 
 **Rationale**: a grammar inside a specification has to be reimplemented, identically, in
 every backend that reads it — and it never is. This is precisely where the string-DSL
-string-DSL formats this project surveyed fail.
+formats this project surveyed fail.
 
 ### VI. The Requirement Is Target-Blind
 
@@ -149,58 +135,18 @@ that stays free of targets.
   know which target produced the measurements nor how they were obtained, and MUST NOT consume
   a statistic a target computed for itself. That obligation is dormant, not deleted: it binds
   the specification that revives the component, and binds nothing today.
+- A statement about a target that no renderer reads is not a description, and `specs/` is read as history, not as one.
+- Requirement documents MUST remain portable: neither the target that will assert a requirement nor the source of any
+  measurement is part of the requirement.
+- Support for any target MUST be expressible as data — a description of that target — and not as code in a reference
+  implementation. A target list that only maintainers can extend is not tool-agnostic.
 
-**Rationale**: 1.1.0 placed this obligation on a component that was never built and cited a
-proposal as its authority. Under an assertion-first format the obligation is vacuous — nothing
-in scope produces a verdict — while reading, to anyone opening the file, as a prohibition on
-the feature the project is now built around. Principle IV forbids a document reading as more
-settled than it is; a rule that forbids nothing while appearing to forbid everything is the
-same defect pointed inward.
-
-What actually carries the portability claim is the document: the same file, unedited, reaching
-a second target through a second description. That is checkable — two renderings, one file —
-whereas the old claim was checkable only once a component existed that nobody had started. The
-cost of the change is stated rather than hidden: two targets asserting one criterion do not
-necessarily produce the same number, and no rule here can make them. The most the format can
-honestly promise is that the *statement* is one statement, and that every place the targets
-disagree is written down where a reader will find it.
-
-4.0.0 split the second bullet in two and rewrote what it forbids. It read "Adding a target MUST NOT
-change the format, the schema, or any existing document", and by v0.5.0 the repository was doing the
-opposite on purpose: #68 found the Gatling correspondence stated in two places and drifted, with four
-issues closed a release earlier live again in the copy on the page most readers meet. One home was
-the fix, and `README.md` was chosen as that home — which made adding a second target a change to an
-existing document, which this bullet forbade in terms. The departure was declared in a feature plan,
-under a directory `AGENTS.md` reads as history and nowhere a contributor looks for rules, so the
-repository shipped two contradicting normative documents for two releases (#83).
-
-What was wrong was the unit, not the rule. The property a separate file bought was not separateness;
-it was that there is one place to look, and the drift #68 fixed was two copies disagreeing. The
-bullet now requires that property directly, and defines what has to be singular before requiring it.
-The definition earns its keep rather than decorating the rule: without it the clause would forbid
-every statement about a target outside a description, and this repository would violate it in four
-places, two of them deliberately — a sentence naming what three load generators each call a request,
-which is the argument for the field existing at all, and a gate comment giving the reason one of its
-own rows gives, which v0.6.0 required. A renderer reads neither, so neither is a description, and the
-rule reaches what it was written for. Nor does `specs/` count: it is read as history, not as
-documentation, and Principle VIII says so where that reading is enforced.
-
-Nothing checks any of this. `scripts/verify.sh` does not read this file, which is why the
-contradiction stood through two releases, and "is this sentence a target description" is not a
-question a script decides. The bullet is enforced in review or not at all, and says so here rather
-than reading as though a gate were watching — which is Principle IV pointed at this principle.
-
-### VII. *(withdrawn in 3.0.0)*
-
-**Architecture Before Implementation** bound every change to name the architectural role it
-filled and to amend `ARCHITECTURE.md` before diverging from it. That document is deleted: it
-described four component roles of which none was built, and a path from requirement to outcome
-that 2.0.0 had already put out of scope. Its own § 1 carried a superseded marker instructing
-readers not to apply it.
-
-The number stays withdrawn and is not reused. Numbers are cited from the templates and from
-specifications, and a reused number silently redirects every citation without touching a citing
-file.
+**Rationale**: what carries the portability claim is the document: the same file, unedited,
+reaching a second target through a second description. That is checkable — two renderings, one
+file. Two targets asserting one criterion do not necessarily produce the same number, and no rule
+here can make them; the most the format can honestly promise is that the *statement* is one
+statement, and that every place the targets disagree is written down where a reader will find
+it — in one place, because two copies drift.
 
 ### VIII. Ideas Are Parked, Not Merged
 
@@ -217,36 +163,12 @@ Unsettled work is contained, and the containment is checkable rather than declar
   history, not as documentation.
 
 **Rationale**: the failure this prevents is "it mostly works, call it v1". A notice on something
-load-bearing is not containment, which is why the boundary is a gate and not a convention.
-
-The property bought is one you can run: every idea can be dropped in a single operation without
+load-bearing is not containment, which is why the boundary is a gate and not a convention. The
+property bought is one you can run: every idea can be dropped in a single operation without
 breaking a real document. An idea nobody can cheaply abandon is an idea that gets kept for the
 wrong reasons.
 
-3.0.0 dropped the separate experimental area and the two artifacts grandfathered in 1.1.0. Both
-are deleted by the work this amendment travels with, and `docs/` is now what that area was.
-
-## Compatibility Constraints
-
-Compatibility-sensitive surfaces, which MUST NOT change without an issue that argued the change,
-and a `GLOSSARY.md` entry recording the alternative that was rejected:
-
-- any OpenTelemetry name the format borrows;
-- any field name that appears in a published example.
-
-3.0.0 replaced "MUST NOT change without an ADR" with the sentence above. The decision records are
-deleted with `reference/`, and a requirement to record a decision in a directory that does not
-exist is not a requirement. Both instruments that replace it already existed under Principle I:
-a naming disagreement is argued in an issue before files change, and every glossary entry carries
-a rejected alternative. The third surface, what a target's description may declare, was removed in
-3.0.0, when nothing in this repository described a target. One does now: `README.md` § *What any tool
-can actually run*, added in v0.5.0. The surface is **not** restored, and that is a decision rather
-than an oversight — restoring it would put an argued issue and a `GLOSSARY.md` entry recording a
-rejected alternative behind every edit to a reach row, and `GLOSSARY.md` is the vocabulary document,
-where a rejected table row does not belong. Reach rows change through the ordinary issue and
-milestone rules, as four of them did in v0.6.0.
-
-Binding constraints:
+### IX. A Construct Is Admitted Only When A Target Can Assert It
 
 - A construct MUST NOT enter the format unless at least one surveyed target can assert it
   exactly. A construct is never admitted on the promise that something will be able to check it
@@ -257,69 +179,26 @@ Binding constraints:
   match it.** Examples are restricted to what a real target can run, because an example nothing
   can execute teaches a shape nobody can use. The schema keeps what no target reaches, and the
   field description says which parts those are.
-- Requirement documents MUST remain portable. Neither the target that will assert a requirement
-  nor the source of any measurement is part of the requirement — see Principle VI.
-- Support for any target MUST be expressible as data — a description of that target — and not as
-  code in a reference implementation. A target list that only maintainers can extend is not
-  tool-agnostic.
 
-## Development Workflow
-
-`AGENTS.md` is the operative process guide; it is not restated here. The constitution
-adds only the constraints that outrank convenience:
-
-- `bash scripts/verify.sh` MUST pass on every commit. A change that requires weakening
-  the gate MUST justify it in the PR, not in the script.
-- Every change MUST travel through an issue, a branch, and a PR carrying a milestone and
-  a closing link, as enforced by `scripts/check-linkage.sh`.
-- A PR that changes a term MUST update `GLOSSARY.md` in the same PR. Vocabulary
-  drift between a change and its documentation is not acceptable, however brief.
-- A PR that contradicts a decision recorded in `GLOSSARY.md` MUST amend that entry instead.
+**Rationale**: a construct nothing can assert is a silent green of its own, and a format cut down
+to what one tool runs today is that tool's format.
 
 ## Governance
 
-This constitution supersedes other practices in this repository. Where it and any other
-document conflict, this document wins and the other document is wrong and MUST be fixed.
+- This constitution supersedes every other practice document in the repository; `AGENTS.md`
+  MUST agree with it, and where the two conflict this document wins. Any other document that
+  contradicts it is wrong and MUST be fixed.
+- It is changed by a pull request that the maintainer merges. An amendment states which principle
+  is added, altered or removed, and why the current wording fails. It MAY travel with the work
+  that motivated it; the pull request then says so in its first paragraph and shows what breaks
+  without it.
+- Versioning: MAJOR — a principle or a binding constraint is removed, or redefined in a way that
+  permits what it previously forbade, or an item is removed from the compatibility-sensitive
+  surfaces; MINOR — a principle is added or materially expanded; PATCH — wording with no change of
+  obligation. The highest of these that applies governs.
+- A principle keeps its number when its heading changes, and the number of a removed principle is
+  not reused: numbers are cited from documents, the gate and specifications.
+- A violation is fixed or the constitution is amended, never silently accepted.
+- A plan's Constitution Check names only the principles the change touches.
 
-**Amendment procedure**: an amendment PR MUST state which principle is added, altered or
-removed, and why the current wording fails. It follows the same issue/milestone/linkage
-rules as every other change.
-
-An amendment MAY travel with the work that motivated it. The earlier rule — this file and
-its templates "and nothing else" — was written to stop an amendment being smuggled through
-inside unrelated work, and it did that; but it also forbade the only PR that can show a
-principle is wrong, which is the one that hits the wall. A rule whose sanctioned route is
-more expensive than the workaround is not a route.
-
-What replaces it is a disclosure rule rather than a size rule: where an amendment ships
-with other changes, the PR MUST say so in its first paragraph, and MUST show what breaks
-without it. An amendment a reviewer has to find by reading a diff is smuggled however small
-the diff is.
-
-**Versioning policy**: semantic versioning of this document.
-
-- MAJOR — a principle or a binding constraint is removed, or redefined in a way that permits
-  what it previously forbade; or an item is removed from the list of
-  compatibility-sensitive surfaces;
-- MINOR — a principle or binding section is added, or existing guidance is materially
-  expanded;
-- PATCH — clarification, rewording, or a fix that changes no obligation.
-
-Where one amendment carries material at more than one limb, the highest limb governs and the
-document takes one version number.
-
-A principle keeps its **number** when its heading changes, and a withdrawn number stays
-withdrawn — VII is withdrawn as of 3.0.0. Numbers are cited from the templates and from
-specifications; a reused number silently redirects every citation without touching a single
-citing file.
-
-**Compliance review**: `/speckit-plan` MUST evaluate its Constitution Check against the
-seven principles above before Phase 0 research and again after Phase 1 design. PR review
-MUST verify compliance; a violation is either fixed or the constitution is amended, but
-never silently accepted. Complexity that appears to require a violation MUST be
-justified in writing in the plan's Complexity Tracking section.
-
-**Runtime guidance**: `AGENTS.md` for process, `GLOSSARY.md` for vocabulary, `README.md` for
-the format itself.
-
-**Version**: 4.1.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-06
+**Version**: 5.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-13
