@@ -1,7 +1,7 @@
 <!--
   A PR of a feature goes into its release branch, release/<id>, and writes
   Part of galax-io/galaxio-sdlc-backlog#<feature>; a change with no feature goes
-  into main. See AGENTS.md > Feature milestones.
+  into main.
 -->
 
 Closes #
