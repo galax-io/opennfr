@@ -1,71 +1,74 @@
-# git-cliff — GitHub Release notes for OpenNFR.
-# AGENTS.md names git-cliff as the release-notes tool; this is its config.
-#
-# The commit groups below are ordered for a design repo: what the format now says
-# comes before how the notes are organised. The order is the `<!-- N -->` prefix on
-# each group and NOT the order of the parsers — Tera's group_by sorts by key, so for
-# eight releases these notes came out alphabetical while this comment claimed
-# otherwise. Once there is an implementation, revisit it: "feat" will start meaning
-# code rather than vocabulary.
-
+# Release notes of one shape for every repository of the organization (BCKLG-1297).
+# The only per-repository parts: the repository URLs in link_parsers and in the template, and the name in the title.
 [changelog]
 header = ""
 body = """
-{% for group, commits in commits | group_by(attribute="group") %}
-### {{ group | striptags | trim | upper_first }}
-{% for commit in commits %}
-- {{ commit.message | split(pat="\n") | first | trim | upper_first }}
+{%- set_global tasks = [] -%}
+{%- set_global people = [] -%}
+{%- set_global bots = [] -%}
+{%- for commit in commits -%}
+{%- for footer in commit.footers -%}
+{%- if footer.token == "Refs" and footer.value is starting_with("BCKLG-") and footer.value not in tasks -%}
+{%- set_global tasks = tasks | concat(with=footer.value) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if commit.author.name is containing("[bot]") or commit.author.name == "galaxio-sdlc" -%}
+{%- if commit.author.name not in bots -%}{%- set_global bots = bots | concat(with=commit.author.name) -%}{%- endif -%}
+{%- else -%}
+{%- set who = commit.author.name -%}
+{%- if who not in people -%}{%- set_global people = people | concat(with=who) -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+# opennfr {{ version | trim_start_matches(pat="v") }}
+
+**Released {{ timestamp | date(format="%Y-%m-%d") }}** · {{ commits | length }} changes · {{ tasks | length }} tasks · {{ people | length }} contributors
+{% set breaking = commits | filter(attribute="breaking", value=true) %}
+{%- if breaking | length > 0 %}
+## ⚠ Breaking changes
+{% for commit in breaking %}
+- {{ commit.message | split(pat="\n") | first | trim | upper_first }}{% if commit.breaking_description %} — {{ commit.breaking_description }}{% endif %}
+{%- endfor %}
+{% endif %}
+{%- if tasks | length > 0 %}
+## Delivered tasks
+{% for task in tasks %}
+- [{{ task }}](https://github.com/galax-io/galaxio-sdlc-backlog/issues/{{ task | trim_start_matches(pat="BCKLG-") }})
+{%- endfor %}
+{% endif %}
+{%- for group, group_commits in commits | group_by(attribute="group") %}
+## {{ group | striptags | trim }}
+{% for commit in group_commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | split(pat=" (#") | first | upper_first }}{% for link in commit.links %} ([{{ link.text }}]({{ link.href }})){% endfor %} \
+— {{ commit.author.name }}\
+{%- for footer in commit.footers %}{% if footer.token == "Refs" and footer.value is starting_with("BCKLG-") %} · [{{ footer.value }}](https://github.com/galax-io/galaxio-sdlc-backlog/issues/{{ footer.value | trim_start_matches(pat="BCKLG-") }}){% endif %}{% endfor %} \
+· [`{{ commit.id | truncate(length=7, end="") }}`](https://github.com/galax-io/opennfr/commit/{{ commit.id }})
 {%- endfor %}
 {% endfor %}
+## Contributors
 
-{% if version %}\
-{% if previous.version %}\
-**Full diff**: {{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
-{% endif %}\
-{% endif %}\
-
-{%- macro remote_url() -%}
-  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
-{%- endmacro -%}
+{% for person in people %}{{ person }}{% if not loop.last %}, {% endif %}{% endfor %}{% if bots | length > 0 %}
+Automation: {% for bot in bots %}{{ bot }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
 """
 trim = true
 
 [git]
 conventional_commits = true
-filter_unconventional = false
-protect_breaking_commits = true
-sort_commits = "oldest"
-
+filter_unconventional = true
+split_commits = false
+link_parsers = [
+  { pattern = '\(#([0-9]+)\)', text = "#$1", href = "https://github.com/galax-io/opennfr/pull/$1" },
+]
 commit_parsers = [
-  # The security scope, under any type. It is first because the first parser that
-  # matches wins: below a type parser it would never be reached.
-  { message = "^[a-z]+\\(security\\)!?:", group = "<!-- 0 -->Security" },
-  # Vocabulary first, whatever type carries it. A term is the one thing every
-  # document is written against, so a change to it is breaking by nature: a renamed
-  # term invalidates every document written against the old one. Surface it, do not
-  # let it hide in a group. Without this line `refactor(vocabulary)` falls through to
-  # Housekeeping and `docs(vocabulary)` to Notes; v0.8.0 shipped a renamed term filed
-  # under housekeeping for exactly that reason.
-  { message = "^[a-z]+\\((vocabulary|glossary)\\)!?:", group = "<!-- 1 -->Vocabulary" },
-  # A design repo's headline change is a change to what the format says.
-  { message = "^feat", group = "<!-- 2 -->Format changes" },
-  { message = "^docs\\(speckit\\)", group = "<!-- 6 -->Specs" },
-  { message = "^docs", group = "<!-- 4 -->Notes" },
-  { message = "^fix", group = "<!-- 3 -->Corrections" },
-  { message = "^refactor", group = "<!-- 7 -->Housekeeping" },
-  { message = "^chore\\(release\\)", skip = true },
-  { message = "^chore", group = "<!-- 7 -->Housekeeping" },
-  { message = "^ci", group = "<!-- 7 -->Housekeeping" },
-  # Catch-all. Without it, a commit that is not conventional gets no group and
-  # silently vanishes from the notes — which is how you ship an empty release.
-  { message = ".*", group = "<!-- 8 -->Other" },
+  { message = "^[a-z]+(\\(.+\\))?!:", group = "<!-- 00 -->Breaking changes" },
+  { body = ".*BREAKING CHANGE", group = "<!-- 00 -->Breaking changes" },
+  { message = "^feat", group = "<!-- 01 -->Features" },
+  { message = "^fix", group = "<!-- 02 -->Fixes" },
+  { message = "^perf", group = "<!-- 03 -->Performance" },
+  { message = "^refactor", group = "<!-- 04 -->Refactoring" },
+  { message = "^docs", group = "<!-- 05 -->Documentation" },
+  { message = "^chore\\(deps\\)", group = "<!-- 06 -->Dependencies" },
+  { message = "^(test|ci|build|chore|style|revert)", group = "<!-- 07 -->Maintenance" },
 ]
-
-# An issue reference, (#N), becomes a link to that issue.
-commit_preprocessors = [
-  { pattern = "\\((\\w+\\s)?#([0-9]+)\\)", replace = "([#${2}](https://github.com/galax-io/opennfr/issues/${2}))" },
-]
-
-[bump]
-features_always_bump_minor = true
-breaking_always_bump_major = false   # pre-1.0: breaking vocabulary changes bump minor
+filter_commits = true
+tag_pattern = "^v[0-9].*"
+sort_commits = "newest"
