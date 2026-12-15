@@ -29,7 +29,7 @@ check 'a pushed version tag starts it' contains "$RELEASE" "^    tags: \\['v\\[0
 check 'it can be started by hand for an existing tag' contains "$RELEASE" '^  workflow_dispatch:'
 check 'the tag comes from the input or from the pushed ref' contains "$RELEASE" 'inputs\.tag \|\| github\.ref_name'
 check 'no other workflow calls it' lacks "$RELEASE" '^  workflow_call:'
-check 'one publication at a time' contains "$RELEASE" '^  group: release$'
+check 'one publication per tag, so a waiting tag is not replaced by a newer one' contains "$RELEASE" '^  group: release-\$\{\{ inputs\.tag \|\| github\.ref_name \}\}$'
 check 'the default token only reads' contains "$RELEASE" '^  contents: read$'
 check 'the job that makes the release may write it' contains "$RELEASE" '^      contents: write$'
 check 'it asks for no other permission' lacks "$RELEASE" '^[[:space:]]+(issues|pull-requests|packages|id-token|actions):'
@@ -64,6 +64,7 @@ git init -q -b main "$tmp/work"
   git remote add origin "$tmp/origin.git"
   [ ! -f "$ROOT/cliff.toml" ] || cp "$ROOT/cliff.toml" cliff.toml
   echo a >a && git add -A && git commit -q -m 'feat: first' && git tag v0.1.0
+  echo r >r && git add -A && git commit -q -m 'feat: second, a candidate' && git tag v0.2.0-rc1
   echo b >b && git add -A && git commit -q -m 'feat: second' && git tag v0.2.0
   git push -q origin main --tags
   git branch release/0.1.0 v0.1.0
@@ -82,7 +83,7 @@ run_step() { # <script> <tag> -> its status; the output of the step is in $tmp/o
 out_has() { [ "$1" -eq 0 ] && grep -qx "$2" "$tmp/out"; }
 placed() { run_step "$tmp/place.sh" "$1"; }
 placed v0.2.0 && rc=0 || rc=$?
-check 'the newest version on main is the latest release' out_has "$rc" 'latest=true'
+check 'the newest version on main is the latest release, though a candidate sorts after it' out_has "$rc" 'latest=true'
 placed v0.1.1 && rc=0 || rc=$?
 check 'a patch on release/X.Y.0 is made, and is not the latest release' out_has "$rc" 'latest=false'
 placed v0.1.2 && rc=0 || rc=$?
@@ -100,7 +101,7 @@ if command -v git-cliff >/dev/null 2>&1; then
   notes_say() { [ "$1" -eq 0 ] && grep -qi -- "$2" "$tmp/tmp/notes.md"; }
   notes_not() { [ "$1" -eq 0 ] && ! grep -qi -- "$2" "$tmp/tmp/notes.md"; }
   notes_of v0.2.0 && rc=0 || rc=$?
-  check 'the notes of the newest tag are its own, with a link from the release before it' notes_say "$rc" 'compare/v0.1.0\.\.\.v0.2.0'
+  check 'the notes of the newest tag are its own, with a link from the release before it, not from a candidate' notes_say "$rc" 'compare/v0.1.0\.\.\.v0.2.0'
   check 'the notes of v0.2.0 name v0.2.0' notes_say "$rc" '^# .* 0\.2\.0$'
   notes_of v0.1.1 && rc=0 || rc=$?
   check 'a patch tagged after a newer version is published with its own notes' notes_say "$rc" '^# .* 0\.1\.1$'
