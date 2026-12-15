@@ -49,11 +49,12 @@ The test rules are the constitution's Principle III; this is how each layer runs
 
 ## Release
 
-The maintainer releases from `galax-io/galaxio-sdlc-backlog`, in one of two ways:
-
-- `scripts/release-build.sh <milestone>` — the release of a business milestone: the next minor `vX.Y.0`; it starts
-  `release-build.yml` here with `prepare` (cuts `release/X.Y.0` from `main`, runs the checks) and then `publish`
-  (the tag and the GitHub Release);
-- `scripts/release.sh opennfr [vX.Y.Z]` — this repository alone; a patch is tagged on `release/X.Y.0` after a cherry-pick.
+The maintainer releases from `galax-io/galaxio-sdlc-backlog` (BCKLG-1297): `scripts/release-build.sh <milestone>` for the
+release of a business milestone, the next minor `vX.Y.0`, or `scripts/release.sh opennfr [vX.Y.Z]` for this repository alone;
+a patch is tagged on `release/X.Y.0` after a cherry-pick. Both require the checks of CI green on the commit they tag and
+then push the tag. The pushed `vX.Y.Z` tag starts `release.yml`: it refuses a tag that is not on `main` or `release/X.Y.0`
+and makes the GitHub Release with git-cliff's notes. A tag starts the `release.yml` of the commit it names, so a
+`release/X.Y.0` cut before this workflow had its tag trigger gets `release.yml` and `cliff.toml` cherry-picked first. A
+publication that did not finish is started again by hand: `release.yml` with the existing tag.
 
 What a release publishes: a GitHub Release only, nothing goes to a registry yet; its notes come from git-cliff (`cliff.toml`).
