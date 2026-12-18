@@ -785,7 +785,9 @@ def predicate_why(p):
     # two copies would be free to disagree. It was inline until v0.6.0, which is part of why the
     # predicate axes went unprobed — there was nothing a probe could call.
     why = []
-    if p.get("metric", METRIC) not in METRICS:
+    metric = p.get("metric", METRIC)
+    metric_ok = metric in METRICS
+    if not metric_ok:
         why.append(f"metric {p['metric']} is not addressable")
 
     shape = shape_of(p, why)
@@ -800,10 +802,10 @@ def predicate_why(p):
     if p.get("op") not in OPS:
         why.append(f"op {p.get('op')} has no equivalent")
 
-    if row:
+    if row and (shape != "metric" or metric_ok):
         native, units, bound = row
         # A no-op on the fraction and requests rows, which carry no placeholder.
-        native = native.format(NATIVE.get(p.get("metric", METRIC), METRIC))
+        native = native.format(NATIVE[metric]) if shape == "metric" else native
         factor = units.get(p.get("unit"))
         if factor is None:
             why.append(f"unit {p.get('unit')} is not a unit of {native}")
@@ -969,6 +971,14 @@ PREDICATE_PROBES = [
     # let back in, and a mutation adding it survived every other probe here.
     ({**RENDERABLE, "metric": "http.client.request.duration"},
      "metric http.client.request.duration is not addressable"),
+    # An unaddressable metric has no Gatling statistic, so unit/threshold checks must not fire
+    # cascading reasons against a nonexistent statistic name (BCKLG-771).
+    ({**RENDERABLE, "metric": "http.client.response.body.size", "unit": "%"},
+     ["metric http.client.response.body.size is not addressable"]),
+    # Skipping metric-dependent unit/threshold checks must not skip independent axes like `op`.
+    ({**RENDERABLE, "metric": "http.client.response.body.size", "op": "neq", "unit": "%"},
+     ["metric http.client.response.body.size is not addressable",
+      "op neq has no equivalent"]),
     # The only probe that reads a group statistic's NAME. Without it the metric-to-native
     # mapping could be wrong or absent and every other probe stayed green, because the group
     # metric appeared solely in rendering probes, which assert no message at all.
@@ -1033,9 +1043,8 @@ PREDICATE_PROBES = [
 # `avg`, `stddev`, `allRequests.count`, a fraction in `1`, and three of the four comparisons could
 # each be deleted with this section still green. Same argument as SELECTION_RENDERS, one axis over.
 #
-# The first entry is the base every probe above mutates. Without it the whole table can pass on a
-# broken baseline: drop `lte` from OPS and all the rejection probes still fire their own reason
-# alongside the new one, because the check is membership and not equality.
+# The first entry is the base every probe above mutates, so it guards the baseline acceptance path
+# directly alongside the exact-list rejection checks.
 #
 # The `name` entry is the Identity axis's only probe, and it is a rendering one because that axis
 # rejects nothing: predicate_why never reads the key, and nothing else in the repository carries
@@ -1105,7 +1114,7 @@ for _name in (METRIC, GROUP_METRIC):
 # probe is the sole catcher of one published `can` row being deleted, which no rejection probe and
 # no corpus document can show.
 FLOORS = [("rejection", SELECTION_PROBES, 9), ("rendering", SELECTION_RENDERS, 6),
-          ("predicate rejection", PREDICATE_PROBES, 22), ("predicate rendering", PREDICATE_RENDERS, 22),
+          ("predicate rejection", PREDICATE_PROBES, 24), ("predicate rendering", PREDICATE_RENDERS, 22),
           ("pairing rejection", PAIRING_PROBES, 4), ("pairing rendering", PAIRING_RENDERS, 4)]
 for _label, _probes, _floor in FLOORS:
     if len(_probes) < _floor:
@@ -1124,8 +1133,9 @@ for probe in SELECTION_RENDERS:
         rc = 1
 for probe, expected in PREDICATE_PROBES:
     got = predicate_why(probe)
-    if expected not in got:
-        print(f"  FAIL  probe {probe}: expected rejection {expected!r}, got {got or 'accepted'}")
+    want = expected if isinstance(expected, list) else [expected]
+    if got != want:
+        print(f"  FAIL  probe {probe}: expected rejection {want!r}, got {got or 'accepted'}")
         rc = 1
 for sel, pred, expected in PAIRING_PROBES:
     got = render_why(sel, pred)
