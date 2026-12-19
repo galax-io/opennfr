@@ -1477,9 +1477,13 @@ ISOLATION
 fi
 
 # ---------------------------------------------------------------------------
-section "Docs are English"
+section "Every file is English"
 # Everything published is in English. Cyrillic left in a file
 # means a translation was missed, which is silent until someone outside reads it.
+#
+# Every file, not the extensions that hold prose: the schema's descriptions and the labels of
+# the issue forms are read by the same people as the README, and a list of extensions let both
+# through. A file that is not UTF-8 text fails, so a binary one has to be exempted by name.
 #
 # This was `grep -rlP` until it turned out that `-P` is a GNU extension. BSD grep on
 # macOS answers "invalid option -- P", `2>/dev/null` swallowed that, `|| true` swallowed
@@ -1497,7 +1501,7 @@ import re, subprocess, sys
 # other branches — and an unstaged draft stays in, which is where the Cyrillic that
 # exposed this check being broken was sitting.
 def git(*flags):
-    out = subprocess.run(["git", "ls-files", "-z", *flags, "--", "*.md", "*.yaml"],
+    out = subprocess.run(["git", "ls-files", "-z", *flags],
                          capture_output=True, check=True).stdout
     return {f for f in out.decode("utf-8").split("\0") if f}
 
@@ -1513,7 +1517,7 @@ except (OSError, subprocess.CalledProcessError) as e:
 
 files = sorted(listed)
 if not files:
-    print("  FAIL  no .md or .yaml file found to scan")
+    print("  FAIL  no file found to scan")
     sys.exit(1)
 
 cyrillic = re.compile(r"[\u0400-\u04FF]")   # the Cyrillic block, as the grep matched

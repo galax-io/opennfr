@@ -37,7 +37,7 @@ The test rules are the constitution's Principle III; this is how each layer runs
 | gate | the published documents: `scripts/verify.sh` | `bash scripts/verify.sh` |
 | shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` | `bash <suite>_test.sh` |
 
-`scripts/verify.sh` validates every document in `examples/` against `schema/opennfr.io/v1/`, probes that the schema still rejects what it must, checks each predicate matches a row of the Gatling capability table exactly, rejects YAML that cannot map onto JSON (anchors, aliases, merge keys, non-finite numbers), and checks that links resolve, that `docs/` is markdown-only with every idea stating its condition and nothing outside linking in, and that the docs stayed English. It needs `uv`, which brings `pyyaml` and `jsonschema`. `examples/` is the validated corpus and the only place documents are published.
+`scripts/verify.sh` validates every document in `examples/` against `schema/opennfr.io/v1/`, probes that the schema still rejects what it must, checks each predicate matches a row of the Gatling capability table exactly, rejects YAML that cannot map onto JSON (anchors, aliases, merge keys, non-finite numbers), and checks that links resolve, that `docs/` is markdown-only with every idea stating its condition and nothing outside linking in, and that every file stayed English. It needs `uv`, which brings `pyyaml` and `jsonschema`. `examples/` is the validated corpus and the only place documents are published.
 
 ## Boundaries
 
