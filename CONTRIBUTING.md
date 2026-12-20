@@ -9,7 +9,7 @@ narrow and every added word is a cost paid by every reader.
 | | |
 |---|---|
 | [README.md](README.md) | the format: what it is, and every field |
-| [`schema/`](schema/) | the JSON Schema — what actually decides |
+| [`schema/`](schema/) | the JSON Schemas — what actually decides |
 | [`examples/`](examples/) | validated documents; the gate fails if one stops validating |
 | [GLOSSARY.md](GLOSSARY.md) | the terms, each with the alternative that was rejected |
 | `docs/` | **ideas** — constructs the format does not have. Nothing here links into it |
@@ -36,15 +36,17 @@ downstream consumer breaks on.
    new construct, say what case the format cannot express today.
 2. Branch from `main`. One concern per pull request — a change to the format and a tidy-up of the
    prose are two.
-3. `bash scripts/verify.sh` must pass. It needs `uv`, which brings `pyyaml` and `jsonschema` itself.
+3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), and `jq`.
 4. Open the pull request against `main` and link the issue it closes.
 
 ## Adding an example
 
 An example must be a **case** — a question somebody actually has — not a listing of available
-fields. It must also be runnable: every predicate has to be assertable by a real load generator,
-which today means Gatling. `scripts/verify.sh` checks that, and [README.md](README.md) says what
-Gatling can reach.
+fields. A `RequirementSet` example must also be runnable: every predicate has to be assertable by
+a real load generator, which today means Gatling. [README.md](README.md) says what Gatling can
+reach (automated target-reach checks move to the Go SDK rather than `scripts/verify.sh`). An
+`EvaluationReport` example shows a realistic post-run evaluation produced against a
+`RequirementSet`.
 
 The format is deliberately wider than the corpus. `http.route`, `sum` and `neq` are valid and no
 example uses them, because nothing available can run them yet.

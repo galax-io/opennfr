@@ -2,8 +2,7 @@
 
 ## Scope
 
-This repository owns the OpenNFR format for load testing requirements: its JSON Schema, the document that describes
-every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
+This repository owns the OpenNFR format for load testing requirements and post-run evaluation results: its JSON Schemas (`RequirementSet` and `EvaluationReport`), the document that describes every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
 
 ## Core Principles
 
@@ -131,10 +130,11 @@ that stays free of targets.
 - A measurement taken at one vantage point MUST NOT stand in for one taken at another. A load
   generator measures latency as a client; a production stack usually measures it as a server.
   A gap is declared, never filled by the nearest available number.
-- Should a component that turns measurements into verdicts ever return to scope, it MUST NOT
-  know which target produced the measurements nor how they were obtained, and MUST NOT consume
-  a statistic a target computed for itself. That obligation is dormant, not deleted: it binds
-  the specification that revives the component, and binds nothing today.
+- Post-run evaluation of decoded run measurements is in scope alongside assertion rendering.
+  A requirement document remains target-blind; a result document (`EvaluationReport`) MUST
+  declare which evaluator implementation and version produced the statistics and, when estimation
+  applies, SHOULD declare the estimation method and error bound, because estimated percentiles
+  differ across implementations.
 - A statement about a target that no renderer reads is not a description, and `specs/` is read as history, not as one.
 - Requirement documents MUST remain portable: neither the target that will assert a requirement nor the source of any
   measurement is part of the requirement.
@@ -170,15 +170,19 @@ wrong reasons.
 
 ### IX. A Construct Is Admitted Only When A Target Can Assert It
 
-- A construct MUST NOT enter the format unless at least one surveyed target can assert it
-  exactly. A construct is never admitted on the promise that something will be able to check it
-  later. This is a floor and not a licence: one target being able to assert a construct is
+- A `RequirementSet` construct MUST NOT enter the format unless at least one surveyed target can
+  assert it exactly. A construct is never admitted on the promise that something will be able to
+  check it later. This is a floor and not a licence: one target being able to assert a construct is
   necessary for admission and is not by itself sufficient, and a construct MUST NOT enter the
   format solely to reach one target's feature.
-- **The published corpus MAY be narrower than the format, and the format MUST NOT be narrowed to
-  match it.** Examples are restricted to what a real target can run, because an example nothing
-  can execute teaches a shape nobody can use. The schema keeps what no target reaches, and the
-  field description says which parts those are.
+- **Result-document constructs (`EvaluationReport`) are governed by a producer floor instead.**
+  They enter the format only when at least one real post-run evaluator produces them, and remain
+  bound by Principles I, II, III, and V (closed vocabulary, no silent green, no string DSLs).
+- **The published `RequirementSet` corpus MAY be narrower than the format, and the format MUST NOT
+  be narrowed to match it.** `RequirementSet` examples are restricted to what a real target can
+  run, because an example nothing can execute teaches a shape nobody can use. The schema keeps
+  what no target reaches, and the field description says which parts those are. `EvaluationReport`
+  examples are restricted to shapes a real post-run evaluator can produce.
 
 **Rationale**: a construct nothing can assert is a silent green of its own, and a format cut down
 to what one tool runs today is that tool's format.
@@ -201,4 +205,4 @@ to what one tool runs today is that tool's format.
 - A violation is fixed or the constitution is amended, never silently accepted.
 - A plan's Constitution Check names only the principles the change touches.
 
-**Version**: 5.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-13
+**Version**: 6.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-21

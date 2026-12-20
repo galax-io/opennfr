@@ -11,13 +11,14 @@ an attempt to write it down once, in a form a schema can check and a person can 
 
 | | |
 |---|---|
-| **The schema** | [`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) — one file, [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/schema). It decides; this page explains |
-| **A validated corpus** | [`examples/`](examples/) — checked against the schema on every commit, so this page cannot drift away from what the schema accepts |
-| **A gate** | `bash scripts/verify.sh` — the schema, the corpus, the README tables, the links and the language |
+| **The schemas** | [`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) and [`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json) — [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/schema). They decide; this page explains |
+| **A validated corpus** | [`examples/`](examples/) — checked against the schemas on every commit, so this page cannot drift away from what the schemas accept |
+| **A gate** | `bash scripts/verify.sh` — both schemas (`jv`), embedded examples, YAML-to-JSON checks (`yq` + `jq`), semantic checks, the README tables, the links and the language |
 
-**What does not exist**: nothing reads a document yet. There is no renderer that turns a
-requirement into a load generator's own assertions, and no implementation in any language. You can
-write a requirement, validate it, review it and keep it in version control. You cannot yet run it.
+**What does not exist**: nothing renders or evaluates a document in this repository yet. There is no
+renderer that turns a requirement into a load generator's own assertions, and no SDK implementation
+in any language here. You can write a requirement or an evaluation report, validate it, review it
+and keep it in version control. You cannot yet execute it from this repository.
 
 `docs/` holds ideas — constructs the format does not have. Nothing on this page links there.
 
@@ -558,47 +559,42 @@ Start from [`examples/`](examples/) and validate:
 bash scripts/verify.sh
 ```
 
-It needs `uv`, which brings `pyyaml` and `jsonschema` itself. The schema is an ordinary Draft 2020-12 file, so
-any validator in any language will do, and an editor with YAML schema support will complete the
-fields as you type — every definition carries `examples` for exactly that.
+It needs `jv` ([`santhosh-tekuri/jsonschema/cmd/jv`](https://github.com/santhosh-tekuri/jsonschema)),
+`yq` ([`mikefarah/yq`](https://github.com/mikefarah/yq) v4), and `jq`. The schemas are ordinary
+Draft 2020-12 files, so any validator in any language will do, and an editor with YAML schema
+support will complete the fields as you type — every definition carries `examples` for exactly
+that.
 
 To validate one document using only a copy of the schema file (outside the repository), pass the
-document and the schema path:
+schema and the document to `jv`:
 
 ```bash
-uv run --no-project --with 'pyyaml==6.0.3' --with 'jsonschema==4.26.0' python -I -c "
-import json, sys, yaml
-from jsonschema import Draft202012Validator as V
-schema = json.load(open(sys.argv[2], encoding='utf-8'))
-errors = sorted(V(schema).iter_errors(yaml.safe_load(open(sys.argv[1], encoding='utf-8'))), key=lambda e: list(e.path))
-for e in errors:
-    print('/'.join(map(str, e.path)) or '(root)', ':', e.message)
-sys.exit(1 if errors else 0)
-" my-requirements.yaml requirementset.schema.json
+jv schema/opennfr.io/v1/requirementset.schema.json my-requirements.yaml
+jv schema/opennfr.io/v1/evaluationreport.schema.json my-report.yaml
 ```
 
-It exits non-zero when the document is invalid, so `… && deploy` does what you expect. A
+`jv` exits non-zero when the document is invalid, so `… && deploy` does what you expect. A
 validator that prints errors and returns success is the silent green this format argues
 against, and it would be an odd thing for this page to hand you.
 
 ### What you will see when it is wrong
 
-| You wrote | Message |
+| You wrote | Message (`jv`) |
 |---|---|
-| `agregation:` | `'aggregation' is a required property` |
-| `p95` with no `metric` | `'metric' is a required property` |
-| `p95` with `bad` | `'p95' is not one of ['rate', 'count']` |
-| `metric` and `bad` together | `... should not be valid under {'anyOf': ...}` |
-| `unit: mss` | `'mss' is not one of ['ns', 'us', 'ms', ...]` |
-| `op: "<="` | `'<=' is not one of ['lt', 'lte', 'gt', 'gte', 'eq', 'neq']` |
-| `threshold: "500ms"` | `'500ms' is not of type 'number'` |
-| `name: Checkout` | `does not match` the `name` pattern above |
-| a requirement with no `selector` | `'selector' is a required property` |
-| `criteria: []` | `[] should be non-empty` |
+| `agregation:` | `missing property 'aggregation'` |
+| `p95` with no `metric` | `missing property 'metric'` |
+| `p95` with `bad` | `value must be one of 'rate', 'count'` |
+| `metric` and `bad` together | `not failed` |
+| `unit: mss` | `value must be one of 'ns', 'us', 'ms', ...` |
+| `op: "<="` | `value must be one of 'lt', 'lte', 'gt', 'gte', 'eq', 'neq'` |
+| `threshold: "500ms"` | `got string, want number` |
+| `name: Checkout` | `does not match pattern` |
+| a requirement with no `selector` | `missing property 'selector'` |
+| `criteria: []` | `minItems: got 0, want 1` |
 
 One mistake is usually one message. A misspelled key is the exception, and both of its messages
-name the same typo: `Additional properties are not allowed ('agregation' was unexpected)` beside
-`'aggregation' is a required property`. Where a mistake breaks two rules at once — `p95` with
+name the same typo: `additional properties 'agregation' not allowed` beside
+`missing property 'aggregation'`. Where a mistake breaks two rules at once — `p95` with
 `bad` is both a percentile over a fraction and a percentile with no metric — you get one message
 per rule, and both are real.
 
@@ -620,9 +616,9 @@ knowing before you write a document you cannot run.
 
 ### Gatling
 
-**Gatling** is the target with a waiting counterparty, so it is the one this repository holds its
-examples to. This section is the source: `scripts/verify.sh` § *Examples are assertable by Gatling*
-implements these tables and is the only implementation, and nothing else restates them.
+**Gatling** is the target with a waiting counterparty. These tables are the specification for the
+upcoming Go SDK reach checker (`opennfr/reach`) and are no longer duplicated in bash inside
+`scripts/verify.sh`.
 
 **Sourced** to Gatling v3.15.1's `AssertionSupport.scala`, `AssertionBuilders.scala`,
 `AssertionPathParts.scala` and `AssertionModel.scala`. **Checked 2026-08-20**, and re-checked
@@ -904,9 +900,7 @@ what is known, and is not a claim about a third.
 anything unlisted is rejected. All nine of a predicate's keys have a row: seven decide whether it is
 assertable — `metric`, `aggregation`, `op`, `threshold`, `unit`, `bad`, `good` — and the two on the
 Identity axis do not, which is why their verdict is **not carried** rather than **can** or
-**cannot**. The gate implements no rejection from that axis, and the one thing there is to check
-about it is that it rejects nothing: `PREDICATE_RENDERS` carries a predicate with a `name`, and it
-renders. **One pair is judged jointly, and it is the only one.** A hierarchy with no request name and the
+**cannot**. **One pair is judged jointly, and it is the only one.** A hierarchy with no request name and the
 metric `loadtest.group.duration` admit each other and nothing else: the selection resolves to a
 group, and a group's only assertable statistic is its cumulated response time. Every other axis
 decides alone, and this one says so rather than leaving a renderer to discover that two **can** rows
@@ -917,8 +911,101 @@ percent, and a fractional millisecond. A gap in these tables must fail the corpu
 
 **The published corpus is restricted to that. The format is not.** `http.route`, `sum` and `neq`
 are valid and no example uses them, because an example nothing can execute teaches a shape nobody
-can use. `scripts/verify.sh` enforces the restriction on `examples/` and never reads the schema —
-narrowing the format to one tool's feature set is the thing this project exists not to do.
+can use. The published `RequirementSet` examples follow these tables; automated target-reach
+enforcement belongs in the Go SDK rather than `scripts/verify.sh`, which checks schemas and
+corpus invariants without narrowing the format to one tool's feature set.
+
+## EvaluationReport
+
+`EvaluationReport` (`kind: EvaluationReport`, schema
+[`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json))
+records the result of post-run evaluation of decoded run measurements against a `RequirementSet`.
+A full worked example lives at
+[`examples/nightly-soak-report.yaml`](examples/nightly-soak-report.yaml).
+
+### Envelope and `spec`
+
+- `apiVersion: opennfr.io/v1`, `kind: EvaluationReport`, `metadata` (`name`, optional `displayName`,
+  optional `annotations`).
+- `spec.requirementSet.name` — identifier of the evaluated `RequirementSet`.
+- `spec.run.attributes` (optional) — open map of primitive OpenTelemetry semantic convention
+  attributes (`string`, `number`, or `boolean`) identifying the evaluated run.
+- `spec.evaluator` (required) — provenance of the computed statistics.
+- `spec.outcome` — aggregate outcome across `spec.requirements`.
+- `spec.requirements` — non-empty list with one result entry per requirement in the source
+  `RequirementSet`.
+
+### Recommended OpenTelemetry run-identity attributes
+
+`spec.run.attributes` stays open so new or evolving OpenTelemetry attributes never require a schema
+change. The four recommended attributes were checked against `opentelemetry.io` on `2026-12-21`:
+
+| Attribute | OTel semconv status | Meaning |
+|---|---|---|
+| `service.name` | Stable | Logical name of the service under test |
+| `deployment.environment.name` | Stable | Deployment environment (for example `staging`, `production`) |
+| `cicd.pipeline.run.id` | Release Candidate | Unique identifier of the CI/CD pipeline run |
+| `test.suite.name` | Development | Human-readable name of the test suite |
+
+### `spec.evaluator`
+
+Estimated percentiles differ between histogram and sketch implementations, so every report declares
+which implementation produced its statistics:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | Yes | Evaluator implementation or library (non-empty string) |
+| `version` | Yes | Evaluator version (non-empty string) |
+| `percentileMethod` | No | Closed enum: `exact`, `hdrhistogram`, `t-digest`, `fixed-buckets`, `unknown` |
+| `relativeError` | No | Upper bound on relative estimation error in `[0, 1]` (`0` for exact) |
+
+### Outcomes, reasons, and roll-up
+
+Every level (`paths[]`, predicate, requirement, and `spec.outcome`) uses the canonical
+three-outcome vocabulary: `pass`, `fail`, `not-assertable`.
+
+- **Roll-up precedence:** `fail > not-assertable > pass`.
+- **Violated guard rule:** when any `guard` has `outcome: fail` (`reason: threshold-not-met`),
+  every criterion (and every entry in its `paths[]`) and the requirement itself carry
+  `outcome: not-assertable` with `reason: guard-violated`. Green latency measured below target
+  load is never reported as `pass`.
+- **Not-assertable guard rule:** when a `guard` is `not-assertable` and none failed, no criterion
+  or `paths[]` entry may report `pass`, and the requirement rolls up to `fail` if a criterion
+  failed, otherwise `not-assertable`.
+- **`reason` is forbidden on `pass`**, required on `fail` and `not-assertable` predicates and
+  paths, and optional on `fail` and `not-assertable` requirements:
+
+| `reason` | Allowed `outcome` | Meaning |
+|---|---|---|
+| `threshold-not-met` | `fail` | Measured value violated `op` + `threshold` |
+| `guard-violated` | `not-assertable` | A `guard` of the requirement failed, so criteria cannot judge the system |
+| `path-not-found` | `not-assertable` | The selected request or group position did not appear in the run |
+| `no-data` | `not-assertable` | No samples (or zero denominator) were available to compute the statistic |
+| `unsupported-construct` | `not-assertable` | The evaluator or target does not support the predicate construct |
+
+### Per-path results (`paths[]`)
+
+A predicate evaluated over a quantified selector (such as `{loadtest.request.name: "*"}`) carries
+`paths[]` instead of a scalar `actualValue` (the two fields are mutually exclusive). Each item
+records `path` (ordered list of recorded group names outermost first, followed by the request name
+when present), `actualValue` (required on `pass` and `fail`), `outcome`, and `reason`.
+
+```yaml
+- predicateId: p95
+  op: lte
+  threshold: 500
+  unit: ms
+  outcome: fail
+  reason: threshold-not-met
+  paths:
+    - path: ["Checkout", "POST /checkout"]
+      actualValue: 640
+      outcome: fail
+      reason: threshold-not-met
+    - path: ["GET /health"]
+      actualValue: 45
+      outcome: pass
+```
 
 ## What is not in the format yet
 
@@ -932,7 +1019,6 @@ into.
 | `baseline` + `tolerance` — "no worse than last time" | Needs stored history of previous runs, which no load generator provides |
 | `severity` and `gate` — which violations fail the run | A knob. Today any failed criterion fails the run |
 | `defaults` — shared settings written once | Sugar. It buys brevity and costs merge semantics |
-| A result document | Nothing produces one. Designing an output before something computes it is guessing, and a guess in a schema is harder to withdraw than a guess in a note |
 | A target description | Arrives with the first tool that needs it |
 
 The load profile — stages, arrival rate, duration — is not a "yet". The tools do not agree on what

@@ -20,11 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          version: "0.13.9"
-          enable-cache: false
+          go-version: '1.26'
+
+      - name: Install jv and yq (pinned)
+        run: |
+          go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0
+          go install github.com/mikefarah/yq/v4@v4.55.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       # One invocation. Piping into tee would report tee's status, and GitHub
       # runs these blocks with errexit but not pipefail — a failing gate would

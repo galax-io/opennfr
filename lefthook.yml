@@ -11,7 +11,3 @@ pre-commit:
       glob: "*.sh"
       run: shfmt -i 2 -ci -w {staged_files}
       stage_fixed: true
-    - name: python
-      glob: "*.py"
-      run: ruff format {staged_files}
-      stage_fixed: true

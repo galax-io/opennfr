@@ -1,6 +1,6 @@
 # OpenNFR — Agent Guide
 
-An open, tool-agnostic format for load testing requirements. One JSON Schema, a validated corpus, and one document describing every field. Consumers will be load-test adapters and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — a schema, a corpus and a gate — and nothing renders or evaluates yet. Nothing is stable yet.
+An open, tool-agnostic format for load testing requirements and post-run evaluation results. Two JSON Schemas (`RequirementSet` and `EvaluationReport`), a validated corpus, and one document describing every field. Consumers will be load-test adapters, post-run evaluators, and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — schemas, a corpus and a gate — and nothing renders or evaluates in this repository yet. Nothing is stable yet.
 
 ## Role
 
@@ -8,12 +8,12 @@ Principal Engineer: format and specification design, load testing, observability
 
 ## Stack
 
-No application code. One JSON Schema (`schema/opennfr.io/v1/requirementset.schema.json`), documents validated against it in `examples/`, markdown, and a gate in bash and Python (run through `uv`). A Go reference implementation is anticipated but not started; constructs are already screened for whether they decode without a custom unmarshaler.
+No application code. Two JSON Schemas (`schema/opennfr.io/v1/requirementset.schema.json` and `schema/opennfr.io/v1/evaluationreport.schema.json`), documents validated against them in `examples/`, markdown, and a gate in bash using standard CLI tools (`jv`, `yq`, `jq`, `awk`). A Go reference implementation is anticipated but not started; constructs are already screened for whether they decode without a custom unmarshaler.
 
 ## Commands
 
 ```bash
-# hooks         scripts/install-hooks.sh once per clone (brew install lefthook shfmt ruff); the hook runs lefthook.yml, CI checks the same
+# hooks         scripts/install-hooks.sh once per clone (brew install lefthook shfmt); the hook runs lefthook.yml, CI checks the same
 # release-check bash scripts/verify.sh
 # test          rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
 ```
@@ -22,7 +22,7 @@ A change is done when the tests above pass and the jobs of `lefthook.yml`, the f
 
 ## Structure
 
-`README.md` -> the format: what it is, every field, and what a target can actually assert; `schema/` -> the schema, which decides; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and what it shares (`mdlinks.py`, `identity.py`); `docs/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
+`README.md` -> the format: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `docs/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
 
 ## Architecture
 
@@ -37,11 +37,11 @@ The test rules are the constitution's Principle III; this is how each layer runs
 | gate | the published documents: `scripts/verify.sh` | `bash scripts/verify.sh` |
 | shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` | `bash <suite>_test.sh` |
 
-`scripts/verify.sh` validates every document in `examples/` against `schema/opennfr.io/v1/`, probes that the schema still rejects what it must, checks each predicate matches a row of the Gatling capability table exactly, rejects YAML that cannot map onto JSON (anchors, aliases, merge keys, non-finite numbers), and checks that links resolve, that `docs/` is markdown-only with every idea stating its condition and nothing outside linking in, and that the docs stayed English. It needs `uv`, which brings `pyyaml` and `jsonschema`. `examples/` is the validated corpus and the only place documents are published.
+`scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks README GFM tables, markdown links (including reference definitions), `docs/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published.
 
 ## Boundaries
 
-**Always:** preserve backward compat for published public APIs and any downstream consumers. `schema/` decides the format, `GLOSSARY.md` = vocabulary truth, `.github/workflows/` = CI/release truth. Run Python only through `uv`/`uvx` (`uv run --no-project python -I script.py`), never bare `python3`, `pip` or a hand-made venv; in CI `astral-sh/setup-uv`, pinned by commit and with `version:`.
+**Always:** preserve backward compat for published public APIs and any downstream consumers. `schema/` decides the format, `GLOSSARY.md` = vocabulary truth, `.github/workflows/` = CI/release truth. Use standard CLI tools (`jv`, `yq`, `jq`, `awk`) for validation scripts; do not introduce Python or custom application code into the gate.
 
 **Ask first**, when the task or its spec does not already say so: a new or upgraded dependency, a breaking change of a published API or a serialized format, a change of how a release is built or published, a licence change, a change of an OpenTelemetry name the format borrows or of a field name in a published example. Others depend on these, and a published version cannot be taken back. With no one to answer, leave that part undone and say so in the answer.
 

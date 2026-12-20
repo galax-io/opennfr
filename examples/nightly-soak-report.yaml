@@ -1,0 +1,124 @@
+# "Did the checkout release soak actually pass — or did the generator fall short while one endpoint regressed?"
+#
+# Illustrative post-run evaluation of a four-requirement soak suite (`checkout-release-soak`) that
+# exercises all three outcomes, all five reason codes, a violated guard, and quantified `paths[]`.
+# During this staging run, the generator only delivered 5 rps instead of the 200 rps guard, so
+# whole-run latency looked healthy at 120 ms without proving the system held under load. Meanwhile
+# POST /checkout breached its per-path p95 budget, the renamed checkout requirement had no matching
+# request or samples (and included an unsupported sum check), and the health check stayed well
+# inside its bound.
+#
+# Note: `checkout-release-soak` is distinct from `examples/the-run-held-up.yaml` (`nightly-soak`),
+# which contains only the single `whole-run` requirement.
+
+apiVersion: opennfr.io/v1
+kind: EvaluationReport
+metadata:
+  name: checkout-release-soak-2026-12-21
+  displayName: Checkout release soak evaluation
+
+spec:
+  requirementSet:
+    name: checkout-release-soak
+
+  run:
+    attributes:
+      service.name: checkout
+      deployment.environment.name: staging
+      cicd.pipeline.run.id: "run-98412"
+      test.suite.name: checkout-release-soak
+
+  evaluator:
+    name: example-evaluator
+    version: "1.0.0"
+    percentileMethod: hdrhistogram
+    relativeError: 0.001
+
+  outcome: fail
+
+  requirements:
+    - name: whole-run
+      displayName: The run as a whole
+      outcome: not-assertable
+      reason: guard-violated
+      guards:
+        - predicateId: rate
+          displayName: Reached the target rate
+          op: gte
+          threshold: 200
+          unit: "{request}/s"
+          actualValue: 5
+          outcome: fail
+          reason: threshold-not-met
+      criteria:
+        - predicateId: p99
+          displayName: 99th percentile
+          op: lte
+          threshold: 1000
+          unit: ms
+          actualValue: 120
+          outcome: not-assertable
+          reason: guard-violated
+        - predicateId: rate
+          displayName: Failed share
+          op: lte
+          threshold: 5
+          unit: "%"
+          actualValue: 0
+          outcome: not-assertable
+          reason: guard-violated
+
+    - name: every-request
+      displayName: Every request position
+      outcome: fail
+      reason: threshold-not-met
+      criteria:
+        - predicateId: p95
+          displayName: 95th percentile
+          op: lte
+          threshold: 500
+          unit: ms
+          outcome: fail
+          reason: threshold-not-met
+          paths:
+            - path: ["Checkout", "POST /checkout"]
+              actualValue: 640
+              outcome: fail
+              reason: threshold-not-met
+            - path: ["GET /health"]
+              actualValue: 45
+              outcome: pass
+
+    - name: checkout
+      displayName: Checkout endpoint
+      outcome: not-assertable
+      criteria:
+        - predicateId: p95
+          op: lte
+          threshold: 500
+          unit: ms
+          outcome: not-assertable
+          reason: path-not-found
+        - predicateId: count
+          op: gte
+          threshold: 100
+          unit: "{request}"
+          outcome: not-assertable
+          reason: no-data
+        - predicateId: sum
+          op: lte
+          threshold: 60000
+          unit: ms
+          outcome: not-assertable
+          reason: unsupported-construct
+
+    - name: health
+      displayName: Health check
+      outcome: pass
+      criteria:
+        - predicateId: p99.9
+          op: lte
+          threshold: 100
+          unit: ms
+          actualValue: 28
+          outcome: pass

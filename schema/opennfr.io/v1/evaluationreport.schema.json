@@ -1,0 +1,939 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opennfr.io/schema/v1/evaluationreport.schema.json",
+  "title": "EvaluationReport",
+  "description": "The result of evaluating decoded load-test run measurements against a RequirementSet. Records the evaluator that produced the statistics, run identity in OpenTelemetry attributes, the aggregate outcome, and one entry per requirement.",
+  "examples": [
+    {
+      "apiVersion": "opennfr.io/v1",
+      "kind": "EvaluationReport",
+      "metadata": {
+        "name": "checkout-release-soak-2026-12-21"
+      },
+      "spec": {
+        "requirementSet": {
+          "name": "checkout-release-soak"
+        },
+        "run": {
+          "attributes": {
+            "service.name": "checkout",
+            "deployment.environment.name": "staging",
+            "cicd.pipeline.run.id": "run-98412",
+            "test.suite.name": "checkout-release-soak"
+          }
+        },
+        "evaluator": {
+          "name": "example-evaluator",
+          "version": "1.0.0",
+          "percentileMethod": "hdrhistogram",
+          "relativeError": 0.001
+        },
+        "outcome": "fail",
+        "requirements": [
+          {
+            "name": "whole-run",
+            "outcome": "not-assertable",
+            "reason": "guard-violated",
+            "guards": [
+              {
+                "predicateId": "rate",
+                "op": "gte",
+                "threshold": 200,
+                "unit": "{request}/s",
+                "actualValue": 5,
+                "outcome": "fail",
+                "reason": "threshold-not-met"
+              }
+            ],
+            "criteria": [
+              {
+                "predicateId": "p99",
+                "op": "lte",
+                "threshold": 1000,
+                "unit": "ms",
+                "actualValue": 120,
+                "outcome": "not-assertable",
+                "reason": "guard-violated"
+              }
+            ]
+          },
+          {
+            "name": "every-request",
+            "outcome": "fail",
+            "reason": "threshold-not-met",
+            "criteria": [
+              {
+                "predicateId": "p95",
+                "op": "lte",
+                "threshold": 500,
+                "unit": "ms",
+                "outcome": "fail",
+                "reason": "threshold-not-met",
+                "paths": [
+                  {
+                    "path": [
+                      "Checkout",
+                      "POST /checkout"
+                    ],
+                    "actualValue": 640,
+                    "outcome": "fail",
+                    "reason": "threshold-not-met"
+                  },
+                  {
+                    "path": [
+                      "GET /health"
+                    ],
+                    "actualValue": 45,
+                    "outcome": "pass"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "opennfr.io/v1"
+    },
+    "kind": {
+      "const": "EvaluationReport"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "displayName": {
+          "$ref": "#/$defs/displayName"
+        },
+        "annotations": {
+          "$ref": "#/$defs/annotations"
+        }
+      },
+      "examples": [
+        {
+          "name": "checkout-release-soak-2026-12-21"
+        },
+        {
+          "name": "checkout-release-soak-2026-12-21",
+          "displayName": "Checkout release soak evaluation",
+          "annotations": {
+            "team": "checkout"
+          }
+        }
+      ]
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirementSet",
+        "evaluator",
+        "outcome",
+        "requirements"
+      ],
+      "properties": {
+        "requirementSet": {
+          "$ref": "#/$defs/requirementSetRef"
+        },
+        "run": {
+          "$ref": "#/$defs/runIdentity"
+        },
+        "evaluator": {
+          "$ref": "#/$defs/evaluator"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "requirements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/requirementResult"
+          }
+        }
+      },
+      "examples": [
+        {
+          "requirementSet": {
+            "name": "checkout-release-soak"
+          },
+          "evaluator": {
+            "name": "example-evaluator",
+            "version": "1.0.0"
+          },
+          "outcome": "pass",
+          "requirements": [
+            {
+              "name": "checkout",
+              "outcome": "pass",
+              "criteria": [
+                {
+                  "predicateId": "p95",
+                  "op": "lte",
+                  "threshold": 500,
+                  "unit": "ms",
+                  "actualValue": 320,
+                  "outcome": "pass"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "requirementSetRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "description": "Identifies the source RequirementSet evaluated to produce this report.",
+      "examples": [
+        {
+          "name": "checkout-release-soak"
+        }
+      ]
+    },
+    "runIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attributes"
+      ],
+      "properties": {
+        "attributes": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "description": "Open map of OpenTelemetry semantic convention attributes identifying the evaluated run (for example service.name, deployment.environment.name, cicd.pipeline.run.id, test.suite.name).",
+          "examples": [
+            {
+              "service.name": "checkout",
+              "deployment.environment.name": "staging",
+              "cicd.pipeline.run.id": "run-98412",
+              "test.suite.name": "checkout-release-soak"
+            }
+          ]
+        }
+      },
+      "description": "Identifies the evaluated run using existing OpenTelemetry semantic convention attributes rather than custom run-identity fields.",
+      "examples": [
+        {
+          "attributes": {
+            "service.name": "checkout",
+            "deployment.environment.name": "staging"
+          }
+        }
+      ]
+    },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Implementation or library that computed the evaluated statistics."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Version of the evaluator implementation."
+        },
+        "percentileMethod": {
+          "$ref": "#/$defs/percentileMethod"
+        },
+        "relativeError": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional upper bound on relative estimation error in [0, 1] (0 for exact calculations)."
+        }
+      },
+      "description": "Provenance of the statistics in this report. Required because estimated percentiles differ across implementations.",
+      "examples": [
+        {
+          "name": "example-evaluator",
+          "version": "1.0.0"
+        },
+        {
+          "name": "example-evaluator",
+          "version": "1.0.0",
+          "percentileMethod": "hdrhistogram",
+          "relativeError": 0.001
+        }
+      ]
+    },
+    "percentileMethod": {
+      "enum": [
+        "exact",
+        "hdrhistogram",
+        "t-digest",
+        "fixed-buckets",
+        "unknown"
+      ],
+      "description": "Closed enumeration describing how percentiles were computed.",
+      "examples": [
+        "exact",
+        "hdrhistogram",
+        "t-digest"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "pass",
+        "fail",
+        "not-assertable"
+      ],
+      "description": "Canonical three-state outcome vocabulary. Roll-up precedence is fail > not-assertable > pass.",
+      "examples": [
+        "pass",
+        "fail",
+        "not-assertable"
+      ]
+    },
+    "notAssertableReason": {
+      "enum": [
+        "guard-violated",
+        "path-not-found",
+        "no-data",
+        "unsupported-construct"
+      ],
+      "description": "Subset of reason codes allowed when outcome is not-assertable.",
+      "examples": [
+        "guard-violated",
+        "path-not-found",
+        "no-data",
+        "unsupported-construct"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "threshold-not-met",
+        "guard-violated",
+        "path-not-found",
+        "no-data",
+        "unsupported-construct"
+      ],
+      "description": "Closed enumeration explaining a fail or not-assertable outcome. Forbidden when outcome is pass.",
+      "examples": [
+        "threshold-not-met",
+        "guard-violated",
+        "path-not-found",
+        "no-data",
+        "unsupported-construct"
+      ]
+    },
+    "predicateId": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "$ref": "#/$defs/aggregation"
+        }
+      ],
+      "description": "Identity of the evaluated predicate from the source RequirementSet: its `name` if set, otherwise its `aggregation`.",
+      "examples": [
+        "p95",
+        "p99.9",
+        "reached-target-rate"
+      ]
+    },
+    "pathResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "outcome"
+      ],
+      "properties": {
+        "path": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Recorded request or group position as enclosing group names outermost first, followed by the request name when present."
+        },
+        "actualValue": {
+          "type": "number",
+          "description": "Measured value for this path in the predicate's unit. Required when outcome is pass or fail."
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        }
+      },
+      "description": "Evaluation outcome for a single recorded request or group position matched by a quantified selector.",
+      "examples": [
+        {
+          "path": [
+            "GET /health"
+          ],
+          "actualValue": 45,
+          "outcome": "pass"
+        },
+        {
+          "path": [
+            "Checkout",
+            "POST /checkout"
+          ],
+          "actualValue": 640,
+          "outcome": "fail",
+          "reason": "threshold-not-met"
+        },
+        {
+          "path": [
+            "POST /cart"
+          ],
+          "outcome": "not-assertable",
+          "reason": "no-data"
+        }
+      ],
+      "allOf": [
+        {
+          "description": "A pass outcome carries actualValue and no reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "actualValue"
+            ],
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "description": "A fail outcome requires actualValue and reason threshold-not-met.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "fail"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "actualValue",
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "threshold-not-met"
+              }
+            }
+          }
+        },
+        {
+          "description": "A not-assertable outcome requires a non-threshold reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not-assertable"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/notAssertableReason"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "predicateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "predicateId",
+        "op",
+        "threshold",
+        "unit",
+        "outcome"
+      ],
+      "properties": {
+        "predicateId": {
+          "$ref": "#/$defs/predicateId"
+        },
+        "displayName": {
+          "$ref": "#/$defs/displayName"
+        },
+        "op": {
+          "$ref": "#/$defs/op"
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "actualValue": {
+          "type": "number",
+          "description": "Measured value in `unit` for a non-quantified predicate. Mutually exclusive with `paths`."
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pathResult"
+          },
+          "description": "Per-path outcomes for a quantified selector. Mutually exclusive with `actualValue`."
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        }
+      },
+      "description": "Evaluation outcome for one criterion or guard predicate.",
+      "examples": [
+        {
+          "predicateId": "p95",
+          "op": "lte",
+          "threshold": 500,
+          "unit": "ms",
+          "actualValue": 320,
+          "outcome": "pass"
+        },
+        {
+          "predicateId": "reached-target-rate",
+          "op": "gte",
+          "threshold": 200,
+          "unit": "{request}/s",
+          "actualValue": 5,
+          "outcome": "fail",
+          "reason": "threshold-not-met"
+        },
+        {
+          "predicateId": "p95",
+          "op": "lte",
+          "threshold": 500,
+          "unit": "ms",
+          "outcome": "not-assertable",
+          "reason": "path-not-found"
+        },
+        {
+          "predicateId": "p95",
+          "op": "lte",
+          "threshold": 500,
+          "unit": "ms",
+          "outcome": "fail",
+          "reason": "threshold-not-met",
+          "paths": [
+            {
+              "path": [
+                "POST /checkout"
+              ],
+              "actualValue": 640,
+              "outcome": "fail",
+              "reason": "threshold-not-met"
+            }
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "description": "A predicate carries either a scalar actualValue or per-path results, never both.",
+          "not": {
+            "required": [
+              "actualValue",
+              "paths"
+            ]
+          }
+        },
+        {
+          "description": "A pass outcome carries no reason and requires actualValue or paths.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "actualValue"
+                ]
+              },
+              {
+                "required": [
+                  "paths"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "description": "A fail outcome requires reason threshold-not-met and either actualValue or paths.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "fail"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "threshold-not-met"
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "actualValue"
+                ]
+              },
+              {
+                "required": [
+                  "paths"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "description": "A not-assertable outcome requires a non-threshold reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not-assertable"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/notAssertableReason"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "requirementResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "outcome",
+        "criteria"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "displayName": {
+          "$ref": "#/$defs/displayName"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "guards": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/predicateResult"
+          }
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/predicateResult"
+          }
+        }
+      },
+      "description": "Evaluation outcome for one requirement from the source RequirementSet.",
+      "examples": [
+        {
+          "name": "checkout",
+          "displayName": "Checkout latency",
+          "outcome": "pass",
+          "criteria": [
+            {
+              "predicateId": "p95",
+              "op": "lte",
+              "threshold": 500,
+              "unit": "ms",
+              "actualValue": 320,
+              "outcome": "pass"
+            }
+          ]
+        },
+        {
+          "name": "whole-run",
+          "outcome": "not-assertable",
+          "reason": "guard-violated",
+          "guards": [
+            {
+              "predicateId": "rate",
+              "op": "gte",
+              "threshold": 200,
+              "unit": "{request}/s",
+              "actualValue": 5,
+              "outcome": "fail",
+              "reason": "threshold-not-met"
+            }
+          ],
+          "criteria": [
+            {
+              "predicateId": "p99",
+              "op": "lte",
+              "threshold": 1000,
+              "unit": "ms",
+              "actualValue": 120,
+              "outcome": "not-assertable",
+              "reason": "guard-violated"
+            }
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "description": "A pass outcome carries no reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "pass"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "description": "If a fail requirement states a reason, it must be threshold-not-met.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "fail"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "threshold-not-met"
+              }
+            }
+          }
+        },
+        {
+          "description": "If a not-assertable requirement states a reason, it must be a non-threshold reason.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not-assertable"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/notAssertableReason"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+      "maxLength": 253,
+      "examples": [
+        "checkout",
+        "checkout-release-soak-2026-12-21"
+      ]
+    },
+    "unit": {
+      "enum": [
+        "ns",
+        "us",
+        "ms",
+        "s",
+        "min",
+        "h",
+        "%",
+        "1",
+        "By",
+        "KiBy",
+        "MiBy",
+        "GiBy",
+        "{request}",
+        "{request}/s",
+        "{iteration}",
+        "{iteration}/s",
+        "{vu}"
+      ],
+      "description": "Closed list, shared with requirementset.schema.json.",
+      "examples": [
+        "ms",
+        "s",
+        "By"
+      ]
+    },
+    "op": {
+      "enum": [
+        "lt",
+        "lte",
+        "gt",
+        "gte",
+        "eq",
+        "neq"
+      ],
+      "examples": [
+        "lte",
+        "gte"
+      ]
+    },
+    "aggregation": {
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "avg",
+            "min",
+            "max",
+            "count",
+            "rate",
+            "sum",
+            "stddev"
+          ]
+        },
+        {
+          "pattern": "^p\\d{1,2}(\\.\\d+)?$"
+        }
+      ],
+      "description": "Aggregation identifier, shared with requirementset.schema.json.",
+      "examples": [
+        "p95",
+        "p99.9",
+        "rate"
+      ]
+    },
+    "annotations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The only extension point in the format. The opennfr.io/ prefix is reserved.",
+      "examples": [
+        {
+          "team": "checkout",
+          "ticket": "PERF-1234"
+        }
+      ]
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Free human-readable text beside the machine identifier, inert for validation and roll-up.",
+      "examples": [
+        "Checkout release soak evaluation"
+      ]
+    }
+  }
+}
