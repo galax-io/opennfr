@@ -915,6 +915,56 @@ can use. The published `RequirementSet` examples follow these tables; automated 
 enforcement belongs in the Go SDK rather than `scripts/verify.sh`, which checks schemas and
 corpus invariants without narrowing the format to one tool's feature set.
 
+### JMeter
+
+**Apache JMeter is not an assertion-first target for aggregate OpenNFR criteria.** OpenNFR does
+not render `RequirementSet` documents into `.jmx` assertions, and does not present a post-run
+harness under a native "JMeter" assertion label.
+
+**Sourced (checked 2026-12-21):**
+
+- **Apache JMeter `rel/v5.6.3`** (`xdocs/usermanual/component_reference.xml`): all 15 built-in
+  assertion components (`Response Assertion`, `Duration Assertion`, `Size Assertion`,
+  `XML Assertion`, `BeanShell Assertion`, `MD5Hex Assertion`, `HTML Assertion`, `XPath Assertion`,
+  `XPath2 Assertion`, `XML Schema Assertion`, `JSR223 Assertion`, `Compare Assertion`,
+  `SMIME Assertion`, `JSON Assertion`, `JSON JMESPath Assertion`) evaluate a single `SampleResult`.
+  None asserts a run-wide percentile, error share, request rate, or aggregate count.
+- **Taurus PassFail `1.17.3`** (`site/dat/docs/PassFail.md`): evaluates aggregate KPIs (`avg-rt`,
+  `stdev-rt`, `p...`, `hits`, `bytes`, `succ`, `fail`, `rc...`) over a JMeter run through Taurus's
+  own `passfail` module and criteria grammar (with optional mid-run `stop as failed`). Rendering
+  OpenNFR into PassFail makes **Taurus** the target, not Apache JMeter; Taurus requires its own
+  separate target description if supported.
+- **`abstracta/jmeter-java-dsl` `v2.3`** (`TestPlanStats.java`, `StatsSummary.java`,
+  `TimeMetricSummary.java`, `CountMetricSummary.java`, `EmbeddedStatsSummary.java`): executes
+  JMeter and aggregates sample statistics in-process into `TestPlanStats`, inspected after the run
+  completes. Under Constitution v6.0.0 that is **post-run evaluation** (`EvaluationReport` with
+  explicit `spec.evaluator` provenance), not native JMeter assertion rendering.
+
+#### Post-run evaluation paths for JMeter runs
+
+Both paths emit the same `EvaluationReport` (`opennfr.io/v1`) and must declare `spec.evaluator`:
+
+1. **JTL log evaluation (primary):** JMeter writes a JTL (`CSV` or `XML`) log; an external
+   post-run evaluator decodes the log, computes aggregates, and emits an `EvaluationReport`
+   declaring `name`, `version`, `percentileMethod`, and `relativeError`.
+2. **In-process JVM evaluation (`abstracta/jmeter-java-dsl` `TestPlanStats`):** an adapter
+   evaluates a `RequirementSet` against `TestPlanStats` after `testPlan(...).run()` and emits an
+   `EvaluationReport` declaring `spec.evaluator`.
+
+#### `abstracta/jmeter-java-dsl` `v2.3` (`EmbeddedStatsSummary`) post-run boundaries
+
+| Construct | `TestPlanStats` API | Verdict |
+|---|---|---|
+| `{}` (whole run) | `overall()` | **can** (post-run) |
+| `{loadtest.request.name: "<label>"}` | `byLabel(label)` | **can** (post-run) — flat map keyed by `SampleResult.getSampleLabel()` |
+| `{loadtest.request.name: "*"}` | `labels()` | **can** (post-run, caveat) — iterates flat sampler labels; identical sampler labels in different enclosing groups collide |
+| `loadtest.group.name: [...]` | — | **cannot** (`unsupported-construct`) — `TestPlanStats` stores flat labels, not an enclosing group hierarchy |
+| `loadtest.request.duration` with `min`, `max`, `avg`, `p50`, `p90`, `p95`, `p99` | `sampleTime().min()`, `.max()`, `.mean()`, `.median()`, `.perc90()`, `.perc95()`, `.perc99()` | **can** (post-run) — rounded to whole milliseconds (`Duration.ofMillis(Math.round(...))`); `EmbeddedTimeMetricSummary` uses Apache Commons Math `PSquarePercentile` (P2 heuristic), so `evaluator.percentileMethod` MUST be `unknown` (no guaranteed `relativeError` bound) unless backed by a custom `StatsSummary` or JTL evaluator |
+| Arbitrary percentiles (`p99.9`, `p75`, etc.), `stddev`, `sum` on duration | — | **cannot** (`unsupported-construct`) — `TimeMetricSummary` exposes only `min`, `max`, `mean`, `median`, `perc90`, `perc95`, `perc99` |
+| `count`, `rate` (total samples) | `samples().total()`, `samples().perSecond()` | **can** (post-run) — `perSecond()` divides by `(endTime - firstTime)` of that `StatsSummary`, not necessarily `TestPlanStats.duration()` |
+| `bad: {error.type: "*"}` (`count`, `rate`, fraction) | `errors().total()`, `errors().perSecond()`, ratio over `samples().total()` | **can** (post-run) — derived from `!result.isSuccessful()` only; filtering by specific `error.type` or HTTP status is **cannot** (`unsupported-construct`) |
+| `http.client.request.body.size` and `http.client.response.body.size` (`sum`, `rate`) | `sentBytes()` and `receivedBytes()` `.total()`, `.perSecond()` | **can** (post-run, total and rate only) — no per-sample distribution, min/max/avg, or percentiles |
+
 ## EvaluationReport
 
 `EvaluationReport` (`kind: EvaluationReport`, schema
