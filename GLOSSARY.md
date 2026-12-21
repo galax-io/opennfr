@@ -58,13 +58,18 @@ struck in constitution 2.0.0 and kept out in 6.0.0 in favour of the three-outcom
 
 ### selector
 
-Selects requests by attribute; a map where every entry must match, by equality. Written once per
-requirement. `{}` is every request, said explicitly, and reads as one statement about all of them
-together.
+Selects requests by attribute, or selects group traversals by exact group hierarchy; a map where every
+entry must match, by equality. Written once per requirement. `{}` is every request, said
+explicitly, and reads as one statement about all of them together.
 
-`loadtest.group.name` is the request's enclosing groups as an ordered list, outermost first, at any
-depth: `{loadtest.group.name: [Checkout, Payment], loadtest.request.name: GET /test/id}` is that
-request inside `Payment` inside `Checkout`. Each element is a literal recorded name — `"*"`
+`loadtest.group.name` is an ordered list of group names, outermost first, at any depth. Paired with
+`loadtest.request.name`, it names that request's enclosing groups:
+`{loadtest.group.name: [Checkout, Payment], loadtest.request.name: GET /test/id}` is that request
+inside `Payment` inside `Checkout`. Without `loadtest.request.name`, a group-only selector such as
+`{loadtest.group.name: [Checkout]}` selects traversals of that exact group hierarchy itself for
+group-level metrics (`loadtest.group.duration`, `loadtest.group.cumulated_duration`) and group
+counts/rates where a target supports them — independently of any single target. Each element is a
+literal recorded name — `"*"`
 excepted, which is presence there as everywhere: a group at that position with any name, never a
 group whose recorded name is `*` — so a group actually called `Checkout / Payment` is one element
 and not two. The list is matched by equality
@@ -142,19 +147,16 @@ because no scope denotes the requests a path encloses.
 
 **Only the second of those declines was reversed in v0.8.0, and its second reason was simply wrong;
 the first — a name for a span an author bracketed — was narrowed rather than reversed.** Where a
-target records the span as a group, `loadtest.group.duration` names it; a bracketed span that no
-target records as a group still has no name in the format (see `README.md` § *Names*). For a group
-scope, `AssertionStatsRepository` carries `groupCumulatedResponseTimeGeneralStats`, and always did:
-the quantity was assertable while the entry said it was not (read with `javap` from
-`gatling-charts` 3.13.5 and `gatling-shared-model` 0.0.11, 2026-08-31). The minting bar — that a
-name is minted only where something outside this repository already records the quantity under one
-— stands and is cleared rather than waived: the quantity is recorded outside this repository by
-Gatling, whose statistic for each (`loadtest.request.duration` and `loadtest.group.duration`) is
-named, sourced and dated in `README.md` § *What any tool can actually run*. No second tool is claimed
-here: none has been checked and dated, and Principle IV does not allow one to be asserted from
-memory. The bar therefore rests on one target so far, which the Compatibility Constraints call
-necessary and not sufficient, and that is recorded as open. See § *loadtest.request.duration* and
-§ *loadtest.group.duration*.
+target records the span as a group, two distinct quantities exist and the format now keeps them
+apart under two names: `loadtest.group.duration` (wall-clock from entry to exit, including pauses
+and timers) and `loadtest.group.cumulated_duration` (the sum of the durations of the enclosed
+operations, excluding pauses and timers). A bracketed span that no target records as a group still
+has no name in the format (see `README.md` § *Names*). The minting bar — that a name is minted only
+where something outside this repository already records the quantity under one — stands and is now
+cleared across multiple dated primary sources (Gatling `3.13.5` / `3.15.1` / `3.17.0`, Grafana k6
+`v2.4.0`, and Apache JMeter `rel/v5.6.3`), each named, sourced, and dated in `README.md` § *Names*
+and § *What any tool can actually run*. See § *loadtest.request.duration*,
+§ *loadtest.group.duration*, and § *loadtest.group.cumulated_duration*.
 
 ### loadtest.request.duration
 
@@ -179,19 +181,52 @@ concept. One word with a faint protocol flavour, used consistently, is the cheap
 
 ### loadtest.group.duration
 
-The duration of one traversal of a group. Two quantities can answer to that — the sum of the enclosed
-operations' durations, and wall clock from entry to exit including any pause — and the format does
-not adjudicate between them: it names the requirement, and each target's description states which
-one that target computes. `README.md` § *Gatling* records that a Gatling run computes the first.
+The wall-clock duration of one traversal of a group, from entry to exit, **including pauses and
+timers** (for example, Gatling `3.17.0` `slo.group(...).duration`, Grafana k6 `v2.4.0`
+`group_duration`, and Apache JMeter `rel/v5.6.3` `Transaction Controller` `elapsed + IdleTime`
+under default `includeTimers=false` with `saveIdleTime=true`, or `elapsed` in additional-sample
+mode `generateParentSample=false` under `includeTimers=true`).
+
+*Rejected*: overloading `loadtest.group.duration` to mean either wall-clock or the cumulated sum
+depending on the target (what `v0.8.0` did). A single requirement document then denoted two
+different physical quantities across tools and evaluators. Resolved by separating
+`loadtest.group.cumulated_duration`.
+
+*Rejected*: retiring `loadtest.group.duration` in favour of `loadtest.group.wall_duration`. That
+broke direct alignment with `loadtest.request.duration`, Gatling `3.17.0` `duration()`, and k6
+`group_duration`. Keeping `loadtest.group.duration` for wall-clock is a clean pre-1.0 cut with no
+aliases (Principle II); target reach tables for Gatling `<= 3.16` assertions loudly refuse it as
+**cannot**.
+
+*Rejected*: `aggregation: sum` over `loadtest.request.duration`. The quantity is a percentile
+across traversals of a per-traversal timing — two nested aggregations, and `aggregation` states
+one. It is a distinct measured quantity, so it takes a distinct name.
+
+### loadtest.group.cumulated_duration
+
+The **cumulated duration** of the operations enclosed by one traversal of a group, **excluding
+pauses, think time, and timers** (for example, Gatling `<= 3.16` `groupCumulatedResponseTime`,
+Gatling `3.17.0` `slo.group(...).activeTime`, and Apache JMeter `rel/v5.6.3` `Transaction Controller`
+`elapsed` under default `includeTimers=false`). Tools differ on concurrent enclosed operations:
+summing independent concurrent operations can exceed wall-clock `loadtest.group.duration`, whereas
+Gatling records a concurrent HTTP `.resources(...)` batch as one elapsed interval rather than
+summing each overlapping resource (see `README.md` § *Gatling*).
+
+*Rejected*: `loadtest.group.active_time`. It matches Gatling `3.17.0`'s `activeTime` DSL method,
+but departs from the `*.duration` suffix shared by `loadtest.request.duration` and
+`loadtest.group.duration`, and implies deduplicated active wall-clock time when concurrent
+operations can make the sum exceed `loadtest.group.duration`.
+
+*Rejected*: `loadtest.group.active_duration`. Left unused so it remains unambiguous if a tool ever
+measures deduplicated concurrent active wall-clock time.
+
+*Rejected*: keeping `loadtest.group.duration` for the cumulated sum and minting a separate name for
+wall-clock. That collides directly with Gatling `3.17.0` `slo.group(...).duration` and k6
+`group_duration`, both of which include pauses.
 
 *Rejected*: `aggregation: sum` over `loadtest.request.duration`. The quantity is a percentile
 across traversals of a sum across the operations each traversal encloses — two nested aggregations,
 and `aggregation` states one. It is a distinct measured quantity, so it takes a distinct name.
-
-*Rejected*: naming the wall-clock quantity instead, or as well. It is computed by Gatling
-(`groupDurationGeneralStats`) and is **not** on `AssertionStatsRepository`, so no assertion can read
-it and no configuration makes it assertable — a name for it would be a construct no surveyed target
-can assert, which the Compatibility Constraints forbid.
 
 ### bad / good
 
