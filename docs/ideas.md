@@ -142,14 +142,28 @@ Deliberately absent from it: `loadtest.throughput` (derived — `aggregation: ra
 `loadtest.request.duration`, which the format now has), `loadtest.apdex` (composite),
 `loadtest.run.id` (`cicd.pipeline.run.id` already exists). A name for **a span an author bracketed**
 was absent here from v0.6.0 until v0.8.0 and is now **narrowed rather than absent**: where a target
-records the span as a group, `loadtest.group.duration` names it. What is left absent is a span no
-target brackets for you, and it is absent for the reason the rest of this registry is: a name
-nothing emits is a vocabulary of one.
+records the span as a group, `loadtest.group.duration` names its wall-clock duration (including
+pauses and timers) and `loadtest.group.cumulated_duration` names the sum of its enclosed
+operations' durations (excluding pauses and timers). What is left absent is a span no target
+brackets for you, and it is absent for the reason the rest of this registry is: a name nothing emits
+is a vocabulary of one.
 
-**The rest of the registry** stays an idea. Four of its names are not ideas any more:
-`loadtest.request.name` and `loadtest.group.name`, which the published examples depend on, and
-since v0.8.0 `loadtest.request.duration` and `loadtest.group.duration`. `README.md` defines all four
-and records the debt.
+**`loadtest.group.idle_duration` (and `loadtest.group.active_duration`)** — two group timing
+quantities deliberately left outside [GLOSSARY.md](../GLOSSARY.md). `loadtest.group.idle_duration`
+would name the time spent in pauses, timers, and pre/post-processors inside a group traversal (for
+example, JMeter `IdleTime` when `includeTimers=false`, or `duration - cumulated_duration` only when
+enclosed operations are strictly sequential); `loadtest.group.active_duration` stays unused in case
+a tool ever measures deduplicated active wall-clock duration across concurrent child operations,
+distinct from `loadtest.group.cumulated_duration`.
+
+*Would need*: at least one surveyed target that asserts the quantity natively (and not solely to
+reach one target's feature, per Principle IX) and a corresponding entry in
+[GLOSSARY.md](../GLOSSARY.md).
+
+**The rest of the registry** stays an idea. Five of its names are not ideas any more:
+`loadtest.request.name` and `loadtest.group.name`, which the published examples depend on,
+`loadtest.request.duration`, `loadtest.group.duration`, and `loadtest.group.cumulated_duration`.
+`README.md` defines all five and records the debt.
 
 *Would need*: submission upstream, and something that emits the names. A namespace nobody has
 claimed and nothing publishes is a vocabulary of one, which is what the debt in `README.md` says.

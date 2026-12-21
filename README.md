@@ -249,11 +249,11 @@ nothing should not validate.
 | `guards` | optional | array, `minItems: 1` if present |
 | `displayName` | optional | 1–200 characters |
 
-`selector` is required rather than defaulted. Every requirement is about *some* set of requests, and
-the set "all of them" is written `selector: {}` — visibly, as a decision, rather than by leaving a
-line out.
+`selector` is required rather than defaulted. Every requirement is about *some* set of requests or
+group traversals, and the set of all requests is written `selector: {}` — visibly, as a decision,
+rather than by leaving a line out.
 
-### `selector` — which requests
+### `selector` — which requests or group traversals
 
 A map of attribute name to expected value. Every entry must match.
 
@@ -266,6 +266,8 @@ selector:                                      # one request inside a group
 selector:                                      # inside Payment, inside Checkout
   loadtest.group.name: [Checkout, Payment]
   loadtest.request.name: GET /test/id
+selector:                                      # traversals of one group hierarchy (no request name)
+  loadtest.group.name: [Checkout]
 selector: {error.type: "*"}                    # present with any value — one statement per position
 selector: {http.route: /api/v1/checkout}       # one endpoint, by route
 ```
@@ -274,7 +276,7 @@ selector: {http.route: /api/v1/checkout}       # one endpoint, by route
 |---|---|
 | Keys | any string. Which attribute names are **admitted** is not enumerated by the schema and never will be — enumerating them would make every new attribute a change to the format. The schema names exactly one attribute, `loadtest.group.name`, and names it only to fix the shape of its value |
 | Values | string, number or boolean. `null` is rejected. `loadtest.group.name` is the one exception: an array of strings, at least one element. An array under any other attribute is rejected |
-| `loadtest.group.name` | the request's enclosing groups, outermost first, at any depth. Each element is a literal recorded name — `"*"` excepted — so a group actually called `Checkout / Payment` is one element and not two. Matched by equality like every other value, which makes the list the request's whole hierarchy and not a prefix of it. `"*"` in an element is presence, as everywhere: a group at that position with any name, never a group whose recorded name is `*` |
+| `loadtest.group.name` | an ordered list of recorded group names, outermost first, at any depth. Paired with `loadtest.request.name`, it names the request's enclosing groups; without `loadtest.request.name`, it selects **group traversals** of that exact hierarchy for group-level metrics (`loadtest.group.duration`, `loadtest.group.cumulated_duration`) and group counts/rates where a target supports them — independently of any single target. Each element is a literal recorded name — `"*"` excepted — so a group actually called `Checkout / Payment` is one element and not two. Matched by equality like every other value, which makes the list the whole hierarchy and not a prefix of it. `"*"` in an element is presence, as everywhere: a group at that position with any name, never a group whose recorded name is `*` |
 | `"*"` | presence, not a glob. `{http.route: "/api/*"}` selects the literal string `/api/*`. On a requirement's `selector` it also quantifies: the requirement is stated once of each **request position** the selector admits — a position being a request's enclosing groups, in order, then its name, as the run records it. Not once per distinct value, and not once per occurrence: one name recorded under two different hierarchies is two positions and two statements, while the same name nested inside `[Checkout, Payment]` is one position however deep it sits, and one position hit a thousand times is one. So `{loadtest.request.name: "*"}` is one statement per recorded position where `{}` is one statement over all of them. Inside `bad` or `good` it does not quantify — those narrow a numerator, and a numerator is one number |
 
 **Where a selector names a request, an absent `loadtest.group.name` means the empty hierarchy** —
@@ -466,7 +468,8 @@ same run without glue, because both sides already agree on what an endpoint is c
 | Name | Unit | Role |
 |---|---|---|
 | `loadtest.request.duration` | `s` | the primary latency metric: the duration of one recorded operation, by the generator's own clock. The protocol is an attribute of the operation, not part of the measurement |
-| `loadtest.group.duration` | `s` | the duration of one traversal of a group. Two quantities answer to that and tools compute different ones — see § *What any tool can actually run* for which one a given target computes |
+| `loadtest.group.duration` | `s` | the wall-clock duration of one traversal of a group, from entry to exit, including pauses and timers |
+| `loadtest.group.cumulated_duration` | `s` | the cumulated duration of the operations enclosed by one traversal of a group, excluding pauses and timers (tools differ on concurrent child operations — see § *What any tool can actually run*) |
 | `http.client.request.body.size` | `By` | volume sent |
 | `http.client.response.body.size` | `By` | volume received |
 | `http.server.request.duration` | `s` | when a requirement is stated over the system's own data rather than the generator's |
@@ -475,7 +478,7 @@ same run without glue, because both sides already agree on what an endpoint is c
 usually measures it as a server. The two numbers are not comparable, and letting one stand in for
 the other is the failure this format exists to prevent.
 
-**Which is why the first two names are ours.** The rule is to borrow from semantic conventions
+**Which is why the first three names are ours.** The rule is to borrow from semantic conventions
 wherever an equivalent exists — and **equivalent means the quantity, not the string**. semconv has a
 string for an HTTP client request duration; it has no name for *the duration of any recorded
 operation, whatever produced it, by the generator's own clock*, which is the quantity a load
@@ -496,7 +499,7 @@ enshrined rather than closed. The three names that remain keep theirs: the body 
 and `http.server.request.duration` is the one name here whose whole point is a **different** vantage,
 so nothing about it is borrowed under a false pretence.
 
-**What these five names do not cover**, because the gap is a whole class of requirement rather than
+**What these six names do not cover**, because the gap is a whole class of requirement rather than
 an edge case. A load generator records a duration for things that are not one HTTP client request,
 and the two cases are not the same case:
 
@@ -505,22 +508,40 @@ and the two cases are not the same case:
   valid. It will not appear in [`examples/`](examples/), because no rendering of one has been
   checked and dated and § *What any tool can actually run* lists only what has.
 - **A span an author bracketed** — a business transaction across several requests plus think time.
-  Where a target records that span as a **group**, `loadtest.group.duration` names it. Where it does
-  not, nothing does, and `loadtest.request.duration` is not that name: it is the duration of one
-  recorded operation, and writing it for a transaction states something false about what was
-  measured.
+  Where a target records that span as a **group**, `loadtest.group.duration` names its wall-clock
+  duration (including pauses and timers) and `loadtest.group.cumulated_duration` names the sum of
+  its enclosed operations' durations (excluding pauses and timers). Where it does not, nothing does,
+  and `loadtest.request.duration` is not that name: it is the duration of one recorded operation,
+  and writing it for a transaction states something false about what was measured.
 
 The second is narrowed rather than closed, and what remains is recorded as a gap. **The bar for
-minting stayed where it was** — a name is minted only where something outside this repository
-already records the quantity under one, and one target's feature is never sufficient grounds. Both
-names above clear it against Gatling, whose statistics for each are named,
-sourced and dated in § *What any tool can actually run*. Whether a second tool records either
-quantity is **not recorded here**: no such claim has been checked against that tool and dated, and
-Principle IV does not allow one to be made on memory. Until one is, the bar rests on one target,
-which the Compatibility Constraints call necessary and not sufficient — so the case for these two
-names is open on that point and is written down as open. A span no tool brackets for you is still a
-vocabulary of one, and what it would take is argued under `docs/`, which this page
-does not link into.
+minting stayed where it was** — under Principle IX, a `RequirementSet` construct requires an exact
+assertion in at least one surveyed target (and not solely to reach one target's feature), while
+additional tools that merely record the quantity support post-run evaluation (`EvaluationReport`,
+not yet implemented in this repository):
+
+- **`loadtest.group.cumulated_duration`:** natively assertable in Gatling `<= 3.16` assertions
+  (`groupCumulatedResponseTimeGeneralStats`, sourced below; note the concurrent resource-batch
+  difference in § *Gatling*) and in Gatling `3.17.0` SLOs
+  ([`Slo.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/slo/Slo.scala),
+  [`SloCode.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/slo/SloCode.scala),
+  [`LogFileData.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-charts/src/main/scala/io/gatling/charts/stats/LogFileData.scala),
+  [`SloMessages.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-charts/src/main/scala/io/gatling/charts/slo/SloMessages.scala),
+  checked `2026-12-21`). Also recorded (not natively asserted) by Apache JMeter `rel/v5.6.3`
+  `Transaction Controller` under default `includeTimers=false` (checked `2026-12-21`; see
+  § *JMeter*).
+- **`loadtest.group.duration`:** natively assertable in Grafana k6 `v2.4.0` (`group_duration`
+  thresholds emit wall-clock `end.Sub(start)` including `sleep()`:
+  [`metrics/builtin.go`](https://github.com/grafana/k6/blob/v2.4.0/metrics/builtin.go),
+  [`internal/js/modules/k6/k6.go`](https://github.com/grafana/k6/blob/v2.4.0/internal/js/modules/k6/k6.go#L103-L148),
+  [`internal/js/modules/k6/asyncgroup.go`](https://github.com/grafana/k6/blob/v2.4.0/internal/js/modules/k6/asyncgroup.go#L33-L43),
+  checked `2026-12-21`; a full k6 target section is not published here yet) and in Gatling
+  `3.17.0` Enterprise (`slo.group(...).duration`, checked `2026-12-21`). Also recorded (not natively
+  asserted) in Gatling `simulation.log` and in Apache JMeter `rel/v5.6.3` `Transaction Controller`
+  (with mode-specific caveats in § *JMeter*).
+
+A span no tool brackets for you is still a vocabulary of one, and what it would take is argued
+under `docs/`, which this page does not link into.
 
 ### Selection attributes
 
@@ -652,7 +673,7 @@ them apart.
 | `{loadtest.group.name: [G₁, …, Gₙ], loadtest.request.name: "*"}` | — | **cannot** — no scope both quantifies and carries a path, so "every request inside one group" has no correspondence |
 | `{loadtest.group.name: [..., "*", ...]}`, with or without a request name | — | **cannot** — a group at that position with any name, and no scope carries a wildcard path part |
 | `loadtest.group.name` as a string, or `[]` | — | rejected by the **schema** before this table is reached: a hierarchy has one spelling, and "no enclosing group" is said by omitting the key. The gate carries the same two rejections, so each is probed |
-| `{loadtest.group.name: [G₁, …, Gₙ]}`, no request name, every part a string other than `"*"` | `details("G₁" / … / "Gₙ")`, resolving to a **group** | **can**, and **only** paired with `loadtest.group.duration` — v0.8.0 minted the name the old refusal was waiting on. `details(...)` on a group's path resolves to the group, whose statistics are its own, so what is reachable here is the group's cumulated response time and nothing else: neither a duration of the enclosed requests individually nor a count of them. A predicate carrying `loadtest.request.duration`, any other metric, or no metric at all is still refused under this selection |
+| `{loadtest.group.name: [G₁, …, Gₙ]}`, no request name, every part a string other than `"*"` | `details("G₁" / … / "Gₙ")`, resolving to a **group** | **can**, and **only** paired with `loadtest.group.cumulated_duration` — Gatling `<= 3.16` assertions read only the group's cumulated response time (excluding pauses) and nothing else: neither wall-clock `loadtest.group.duration`, nor a duration of the enclosed requests individually, nor a count of them. A predicate carrying `loadtest.group.duration`, `loadtest.request.duration`, any other metric, or no metric at all is refused under this selection |
 | any path value that is not a string | — | **cannot** — a path is `AssertionPathParts(parts: List[String])`. `{loadtest.request.name: 200}` and `{loadtest.request.name: "200"}` are different documents and only the second is renderable |
 | `{http.route: ...}` | — | **cannot** |
 | `{http.request.method: ...}` | — | **cannot** |
@@ -662,7 +683,7 @@ them apart.
 **The three `details(...)` rows carry a precondition: the rendered path must not name both a
 request and a group.** For the two request rows that means the path must not also be the full
 hierarchy of a recorded group; for the group row it runs the other way — the path must not also be
-the full path of a recorded request, or a document asserting `loadtest.group.duration` can measure
+the full path of a recorded request, or a document asserting `loadtest.group.cumulated_duration` can measure
 that request's response time instead. Where either holds, Gatling's own resolution is unspecified.
 `LogFileData.findPathByParts` is a single `collectFirst` over the keys of a `mutable.HashMap`
 holding request paths and group paths together, so which one matches depends on hash order — and
@@ -695,12 +716,13 @@ one table down.
 | OpenNFR `metric` | Gatling | |
 |---|---|---|
 | `loadtest.request.duration` | `responseTime` | **can** — under any selection the Selection axis admits **except** a hierarchy with no request name, which resolves to a group and has no request statistics of its own |
-| `loadtest.group.duration` | `groupCumulatedResponseTimeGeneralStats` | **can** — and **only** under `{loadtest.group.name: [G₁, …, Gₙ]}` with no request name. Gatling computes the **sum of the durations of the operations the group encloses**, not the elapsed time of the traversal, so a run that pauses inside a group is not counted for the pause |
+| `loadtest.group.cumulated_duration` | `groupCumulatedResponseTimeGeneralStats` | **can** (with concurrency caveat) — and **only** under `{loadtest.group.name: [G₁, …, Gₙ]}` with no request name. Excludes pauses inside a group. For sequential requests it matches the sum of enclosed operation durations; for a concurrent HTTP `.resources(...)` batch, Gatling records the batch as **one elapsed interval** rather than summing overlapping resources ([`ResourceAggregator.scala` `v3.16.0`](https://github.com/gatling/gatling/blob/v3.16.0/gatling-http/src/main/scala/io/gatling/http/fetch/ResourceAggregator.scala#L177-L190), [`v3.17.0`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-http/src/main/scala/io/gatling/http/fetch/ResourceAggregator.scala#L178-L188), [`Session.scala` `v3.17.0`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/session/Session.scala#L216-L225), checked `2026-12-21`), and `simulation.log` stores that same aggregate |
+| `loadtest.group.duration` | — | **cannot** in Gatling `<= 3.16` assertions — `LogFileData.groupDurationGeneralStats` is absent from `AssertionStatsRepository`, and `gatling.charting.useGroupDurationMetric` reaches report charts only. In Gatling `3.17.0` SLOs, `slo.group(...).duration` (`SloMeasure.Duration`) is Gatling Enterprise only and yields `SloResult.NotEvaluated` (`N/A`) in OSS without failing the run. `simulation.log` records both wall-clock and accumulated group timings for external post-run evaluators (none implemented in this repository yet) |
 | `http.client.request.duration` | — | **cannot** — **retired in v0.8.0** and not aliased. It named the vantage, the protocol and the granularity in one string when a load generator fixes only the first, and it is published by producers this format is not, so one string could carry two measurements. § *Names* has the argument |
 | `http.client.request.body.size`, `http.client.response.body.size` | — | **cannot** — the assertion DSL reaches response time and request counts only |
-| any other | — | **cannot** — the two `loadtest.*` names are the only metrics here whose rendering has been checked and dated, and nothing else has been. Three different cases sit under this row and § *Names* separates them: a measurement taken at another vantage point, which the vantage-point rule refuses outright; a name a convention already carries for another protocol's operation, which is a valid document with no dated rendering; and a duration recorded for a span an author bracketed, which has no name at all |
+| any other | — | **cannot** — `loadtest.request.duration` and `loadtest.group.cumulated_duration` are the only metrics whose Gatling `<= 3.16` assertion rendering has been checked and dated, and nothing else has been. Three different cases sit under this row and § *Names* separates them: a measurement taken at another vantage point, which the vantage-point rule refuses outright; a name a convention already carries for another protocol's operation, which is a valid document with no dated rendering; and a duration recorded for a span an author bracketed that no target records as a group, which has no name at all |
 
-**Sourced** for the two rows above to `io.gatling.shared.model.assertion.AssertionStatsRepository`,
+**Sourced** for the three `loadtest.*` rows above (Gatling `<= 3.16`) to `io.gatling.shared.model.assertion.AssertionStatsRepository`,
 read with `javap` from `gatling-shared-model` 0.0.11 and `gatling-charts` 3.13.5 — the release
 Gatling **3.13.5** pins. **Checked 2026-08-31.** The interface carries four methods and two of them
 are statistics: `requestGeneralStats` and `groupCumulatedResponseTimeGeneralStats`. The wall-clock
@@ -714,6 +736,22 @@ why a group admits the same aggregations, units and integer-threshold rule as a 
 the assertion path, so a run with it set shows wall clock in its charts while its assertions judged
 cumulated response time. It is consistent with what was read — the flag cannot change an assertion
 that has no access to the quantity it selects — but it is that issue's reading, dated to it.
+
+**Gatling `3.17.0` SLO API note (checked `2026-12-21`):** sourced to
+[`Slo.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/slo/Slo.scala),
+[`SloCode.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/slo/SloCode.scala),
+[`SloMessages.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-charts/src/main/scala/io/gatling/charts/slo/SloMessages.scala),
+[`LogFileData.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-charts/src/main/scala/io/gatling/charts/stats/LogFileData.scala),
+[`ResourceAggregator.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-http/src/main/scala/io/gatling/http/fetch/ResourceAggregator.scala#L178-L188),
+and [`Session.scala`](https://github.com/gatling/gatling/blob/v3.17.0/gatling-core/src/main/scala/io/gatling/core/session/Session.scala#L216-L225)
+at tag `v3.17.0`. The new `GroupScope` splits the two quantities explicitly into `activeTime`
+(`SloMeasure.ActiveTime`, backed by `groupCumulatedResponseTimeGeneralStats`, evaluated in OSS and
+Enterprise — corresponding to `loadtest.group.cumulated_duration` with the same concurrent HTTP
+resource-batch behavior above, and the target of legacy group assertions) and `duration`
+(`SloMeasure.Duration`, wall-clock including pauses, Gatling Enterprise only — OSS emits
+`SloResult.NotEvaluated` / `N/A` without failing the run — corresponding to
+`loadtest.group.duration`). The tables in this section describe the Gatling `<= 3.16` assertion
+DSL; a separate target profile for `3.17+` SLOs is tracked outside this change.
 
 #### Aggregations
 
@@ -730,12 +768,14 @@ Over a metric:
 | `rate` | — | **cannot** — the same, one row down: `requestsPerSec` is a rate of requests, and no row here is a rate of a metric's own observations |
 
 The statistic named in the **can** rows is the one `loadtest.request.duration` resolves to.
-`loadtest.group.duration` takes the **same four can rows** with `groupCumulatedResponseTime` in
-place of `responseTime` — `groupCumulatedResponseTime.percentile(n)`, `.max`, `.min`, `.mean`,
-`.stdDev` — because both resolve to one `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev:
-Int, percentile, …)`, so the aggregations, the units and the integer target are shared and only the
-name differs. The rows are not repeated: one type, one set of rows, two names for the statistic.
-`scripts/verify.sh` holds the pair in `NATIVE` and the rows carry a placeholder for it.
+`loadtest.group.cumulated_duration` takes the **same four can rows** through the **same**
+`responseTime` builder entry point — `details(groupPath).responseTime.percentile(n)`, `.max`,
+`.min`, `.mean`, `.stdDev`
+([`AssertionBuilders.scala` `v3.16.0`](https://github.com/gatling/gatling/blob/v3.16.0/gatling-core/src/main/scala/io/gatling/core/assertion/AssertionBuilders.scala#L22-L42),
+checked `2026-12-21`). There is no separate `groupCumulatedResponseTime` DSL method; resolving
+`groupPath` to `StatsPath.Group` redirects `responseTime` to `groupCumulatedResponseTimeGeneralStats`
+internally, and both return `Stats(min: Int, max: Int, count: Long, mean: Int, stdDev: Int,
+percentile, …)`, so the aggregations, the units, and the integer target are shared.
 
 The percentile row is the pattern and not a range, because a row is matched exactly and a range is
 not something a predicate matches. `p1`, `p10` and `p99.99` are all decidable from it, and all three
@@ -901,7 +941,7 @@ anything unlisted is rejected. All nine of a predicate's keys have a row: seven 
 assertable — `metric`, `aggregation`, `op`, `threshold`, `unit`, `bad`, `good` — and the two on the
 Identity axis do not, which is why their verdict is **not carried** rather than **can** or
 **cannot**. **One pair is judged jointly, and it is the only one.** A hierarchy with no request name and the
-metric `loadtest.group.duration` admit each other and nothing else: the selection resolves to a
+metric `loadtest.group.cumulated_duration` admit each other and nothing else: the selection resolves to a
 group, and a group's only assertable statistic is its cumulated response time. Every other axis
 decides alone, and this one says so rather than leaving a renderer to discover that two **can** rows
 do not compose. That direction is load-bearing. The first implementation was
@@ -964,6 +1004,48 @@ Both paths emit the same `EvaluationReport` (`opennfr.io/v1`) and must declare `
 | `count`, `rate` (total samples) | `samples().total()`, `samples().perSecond()` | **can** (post-run) — `perSecond()` divides by `(endTime - firstTime)` of that `StatsSummary`, not necessarily `TestPlanStats.duration()` |
 | `bad: {error.type: "*"}` (`count`, `rate`, fraction) | `errors().total()`, `errors().perSecond()`, ratio over `samples().total()` | **can** (post-run) — derived from `!result.isSuccessful()` only; filtering by specific `error.type` or HTTP status is **cannot** (`unsupported-construct`) |
 | `http.client.request.body.size` and `http.client.response.body.size` (`sum`, `rate`) | `sentBytes()` and `receivedBytes()` `.total()`, `.perSecond()` | **can** (post-run, total and rate only) — no per-sample distribution, min/max/avg, or percentiles |
+
+#### `Transaction Controller` group timing (`rel/v5.6.3` vs `jmeter-java-dsl` `v2.3`, checked `2026-12-21`)
+
+Sourced to
+[`TransactionController.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/control/TransactionController.java),
+[`TransactionSampler.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/control/TransactionSampler.java#L115-L139),
+[`SampleResult.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/samplers/SampleResult.java#L637-L650)
+(`elapsedTime = endTime - startTime - idleTime`),
+[`SampleSaveConfiguration.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/samplers/SampleSaveConfiguration.java)
+(`jmeter.save.saveservice.idle_time=true` by default),
+[`CSVSaveService.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/save/CSVSaveService.java),
+[`SampleResultConverter.java`](https://github.com/apache/jmeter/blob/rel/v5.6.3/src/core/src/main/java/org/apache/jmeter/save/converters/SampleResultConverter.java#L236-L244),
+and [`component_reference.xml`](https://github.com/apache/jmeter/blob/rel/v5.6.3/xdocs/usermanual/component_reference.xml)
+in `apache/jmeter` `rel/v5.6.3`, plus
+[`DslTransactionController.java`](https://github.com/abstracta/jmeter-java-dsl/blob/v2.3/jmeter-java-dsl/src/main/java/us/abstracta/jmeter/javadsl/core/controllers/DslTransactionController.java)
+in `abstracta/jmeter-java-dsl` `v2.3`:
+
+- **Additional-sample mode (`generateParentSample=false`, default):** `TransactionController` calls
+  `res.sampleEnd()` when the controller exits. With `includeTimers=false` (default since JMeter
+  2.11 and in `DslTransactionController`), `elapsed` records the cumulated duration of nested
+  samplers (`loadtest.group.cumulated_duration`) and `IdleTime` records accumulated waiting and
+  pre/post-processor time, so `elapsed + IdleTime` reconstructs wall-clock `loadtest.group.duration`
+  when `saveIdleTime=true` (enabled by default). With `includeTimers=true`
+  (`.includeTimersAndProcessorsTime()`), `elapsed` records wall-clock `loadtest.group.duration`
+  directly and controller pauses are not added to `IdleTime` (`loadtest.group.cumulated_duration` is
+  not recoverable from that CSV row alone).
+- **Parent-sample mode (`generateParentSample=true`):** with `includeTimers=false`,
+  `TransactionSampler.setTransactionDone()` records `end` at controller exit, sets
+  `IdleTime = end - startTime - totalTime`, and `elapsed = totalTime`
+  (`loadtest.group.cumulated_duration`), so `elapsed + IdleTime` equals wall-clock when
+  `saveIdleTime=true`. With **`includeTimers=true`**, `setTransactionDone()` skips `setEndTime(end)`;
+  `SampleResult.addSubResult()` extends parent `endTime` only to the latest child sampler's end, so
+  any trailing timer or post-processor after the last child sampler is omitted from `elapsed` (with
+  controller pauses not added to `IdleTime`).
+- **CSV vs XML JTL:** parent mode omits child samples in CSV (and a row with `IdleTime=0` cannot
+  distinguish `includeTimers=true` from `includeTimers=false` with zero pauses without the `.jmx`),
+  whereas XML JTL preserves nested `<sample>` subresults only when `saveSubresults=true`
+  (`SampleResultConverter.saveSubResults`), enabling post-run sum recovery when each operation is
+  counted once (nested `Transaction Controller` elements in parent mode are not properly supported).
+- **`jmeter-java-dsl` `TestPlanStats`:** exposes only flat sampler labels and `SampleResult.getTime()`
+  without group hierarchy or `IdleTime`, so `loadtest.group.name: [...]` remains **cannot**
+  (`unsupported-construct`) there.
 
 ## EvaluationReport
 
