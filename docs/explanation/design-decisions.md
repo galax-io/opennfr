@@ -10,7 +10,7 @@ Any string grammar embedded inside a specification must be reimplemented identic
 
 ## Strict validation and "no silent green"
 
-Under lenient parsing, a misspelled key such as `agregation:` silently drops a constraint and turns a failing run green. OpenNFR rejects unknown fields at every level (`additionalProperties: false`), leaving only two intentionally open maps: `selector` (whose keys are attribute names) and `metadata.annotations` (the sole extension point).
+Under lenient parsing, a misspelled key such as `agregation:` silently drops a constraint and turns a failing run green. OpenNFR rejects unknown fields at every level (`additionalProperties: false`), leaving only three intentionally open maps: `selector` (in `RequirementSet`, whose keys are attribute names), `spec.run.attributes` (in `EvaluationReport`, whose keys are OpenTelemetry run attributes), and `metadata.annotations` (the sole extension point).
 
 The same principle governs why `selector` is required rather than defaulted (`selector: {}` makes whole-run pooling an explicit decision) and why `metadata.annotations` is read by nothing in the format. An escape hatch that tools never evaluate cannot quietly turn into an undocumented feature.
 

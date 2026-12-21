@@ -50,4 +50,4 @@ reach (automated target-reach checks move to the Go SDK rather than `scripts/ver
 `RequirementSet`.
 
 The format is deliberately wider than the corpus. `http.route`, `sum` and `neq` are valid and no
-example uses them, because nothing available can run them yet.
+`RequirementSet` example uses them, because nothing available can run them yet.

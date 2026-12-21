@@ -163,10 +163,10 @@ reach one target's feature, per Principle IX) and a corresponding entry in
 **The rest of the registry** stays an idea. Five of its names are not ideas any more:
 `loadtest.request.name` and `loadtest.group.name`, which the published examples depend on,
 `loadtest.request.duration`, `loadtest.group.duration`, and `loadtest.group.cumulated_duration`.
-`README.md` defines all five and records the debt.
+[Units and Names](../docs/reference/units-and-names.md) defines all five and [Vocabulary, vantage point, and target boundaries](../docs/explanation/vocabulary-and-vantage.md#the-loadtestrequestname-portability-debt) records the debt.
 
 *Would need*: submission upstream, and something that emits the names. A namespace nobody has
-claimed and nothing publishes is a vocabulary of one, which is what the debt in `README.md` says.
+claimed and nothing publishes is a vocabulary of one, which is what [the portability debt](../docs/explanation/vocabulary-and-vantage.md#the-loadtestrequestname-portability-debt) says.
 
 ## The monitoring direction
 

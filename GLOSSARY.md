@@ -280,9 +280,9 @@ converted threshold is a whole number, and refused on two independent grounds. I
 schema to one target's reach, which § *aggregation* already refused in these words when #57
 proposed it for `count` and `rate`; and it does not work, because JSON Schema 2020-12 says only
 that "division by this keyword's value results in an integer" and prescribes no arithmetic for it,
-so an implementation is free to do that division in binary floating point — and the one this
-repository validates with does. `multipleOf: 0.001` rejects `1.001`, `1.003` and `1.005` under
-`jsonschema` **4.26.0**, **checked 2026-09-01**: the very values the bound was proposed to admit. What settles the question instead is an arithmetic, stated
+so an implementation is free to do that division in binary floating point. `multipleOf: 0.001`
+rejects `1.001`, `1.003` and `1.005` under `jsonschema` **4.26.0**, **checked 2026-09-01**: the
+very values the bound was proposed to admit. What settles the question instead is an arithmetic, stated
 in [Gatling](docs/reference/gatling.md#threshold-conversion-and-range-rules): the conversion is exact decimal arithmetic on
 the value the threshold denotes.
 What would reverse it: a JSON Schema numeric constraint defined over decimal values rather than
@@ -391,7 +391,7 @@ prose. `threshold-exceeded` — wrong direction for `gte`, `gt`, `eq`, and `neq`
 
 Provenance block on `EvaluationReport.spec` naming the implementation that computed the statistics:
 required `name` and `version`, optional `percentileMethod` (closed enum: `exact`, `hdrhistogram`,
-`t-digest`, `fixed-buckets`, `unknown`), and optional `relativeError` (`>= 0`).
+`t-digest`, `fixed-buckets`, `unknown`), and optional `relativeError` (in `[0, 1]`).
 
 *Rejected*: omitting provenance — estimated percentiles are not portable across implementations,
 so two evaluators can report different numbers for identical traffic. Free-form `percentileMethod`

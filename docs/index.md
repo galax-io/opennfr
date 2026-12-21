@@ -1,6 +1,6 @@
 # OpenNFR Documentation
 
-OpenNFR is an open, tool-agnostic format for load testing requirements (`RequirementSet`) and post-run evaluation results (`EvaluationReport`). The schemas in [`schema/`](../schema/opennfr.io/v1/requirementset.schema.json) define the normative contract, [`examples/`](../examples/) holds the validated corpus, and [`GLOSSARY.md`](../GLOSSARY.md) defines the vocabulary and rejected alternatives.
+OpenNFR is an open, tool-agnostic format for load testing requirements (`RequirementSet`) and post-run evaluation results (`EvaluationReport`). The schemas in [`schema/`](../schema/) define the normative contract, [`examples/`](../examples/) holds the validated corpus, and [`GLOSSARY.md`](../GLOSSARY.md) defines the vocabulary and rejected alternatives.
 
 > **Current scope:** This repository ships schemas, a validated example corpus, target capability specifications, and a schema/corpus gate (`bash scripts/verify.sh`). It does not yet contain a renderer or evaluator implementation.
 
