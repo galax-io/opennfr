@@ -5,7 +5,7 @@ The terms the format carries. Every one appears in
 [`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json),
 or in the gate that validates against them.
 
-What each term *does* is in [README.md](README.md). This page says what it **means** and what it
+What each term *does* is in [the documentation](docs/index.md). This page says what it **means** and what it
 displaced — the *Rejected* line is the durable part, because it outlives the term it protects.
 
 Words for constructs the format does not have are in `ideas/`, not here.
@@ -151,11 +151,11 @@ target records the span as a group, two distinct quantities exist and the format
 apart under two names: `loadtest.group.duration` (wall-clock from entry to exit, including pauses
 and timers) and `loadtest.group.cumulated_duration` (the sum of the durations of the enclosed
 operations, excluding pauses and timers). A bracketed span that no target records as a group still
-has no name in the format (see `README.md` § *Names*). The minting bar — that a name is minted only
+has no name in the format (see [Units and Names](docs/reference/units-and-names.md) and [Vocabulary, vantage point, and target boundaries](docs/explanation/vocabulary-and-vantage.md)). The minting bar — that a name is minted only
 where something outside this repository already records the quantity under one — stands and is now
 cleared across multiple dated primary sources (Gatling `3.13.5` / `3.15.1` / `3.17.0`, Grafana k6
-`v2.4.0`, and Apache JMeter `rel/v5.6.3`), each named, sourced, and dated in `README.md` § *Names*
-and § *What any tool can actually run*. See § *loadtest.request.duration*,
+`v2.4.0`, and Apache JMeter `rel/v5.6.3`), each named, sourced, and dated in [Units and Names](docs/reference/units-and-names.md),
+[Gatling](docs/reference/gatling.md), and [JMeter](docs/reference/jmeter.md). See § *loadtest.request.duration*,
 § *loadtest.group.duration*, and § *loadtest.group.cumulated_duration*.
 
 ### loadtest.request.duration
@@ -171,7 +171,7 @@ into one string — the vantage, the protocol and the granularity — and only t
 load generator. Worse, it is published today by production instrumentation and by any OpenTelemetry
 HTTP client, where `client` means the instrumented calling service and not the generator. A
 requirement document and a production dashboard could carry one string for two measurements, with
-nothing in either to tell them apart — which is the substitution § *metric* and `README.md` § *Names*
+nothing in either to tell them apart — which is the substitution § *metric* and [Vocabulary, vantage point, and target boundaries](docs/explanation/vocabulary-and-vantage.md)
 exist to forbid. `loadtest.*` has no such ambiguity by construction: the prefix **is** the vantage
 statement.
 
@@ -210,7 +210,7 @@ Gatling `3.17.0` `slo.group(...).activeTime`, and Apache JMeter `rel/v5.6.3` `Tr
 `elapsed` under default `includeTimers=false`). Tools differ on concurrent enclosed operations:
 summing independent concurrent operations can exceed wall-clock `loadtest.group.duration`, whereas
 Gatling records a concurrent HTTP `.resources(...)` batch as one elapsed interval rather than
-summing each overlapping resource (see `README.md` § *Gatling*).
+summing each overlapping resource (see [Gatling](docs/reference/gatling.md#metrics)).
 
 *Rejected*: `loadtest.group.active_time`. It matches Gatling `3.17.0`'s `activeTime` DSL method,
 but departs from the `*.duration` suffix shared by `loadtest.request.duration` and
@@ -280,10 +280,10 @@ converted threshold is a whole number, and refused on two independent grounds. I
 schema to one target's reach, which § *aggregation* already refused in these words when #57
 proposed it for `count` and `rate`; and it does not work, because JSON Schema 2020-12 says only
 that "division by this keyword's value results in an integer" and prescribes no arithmetic for it,
-so an implementation is free to do that division in binary floating point — and the one this
-repository validates with does. `multipleOf: 0.001` rejects `1.001`, `1.003` and `1.005` under
-`jsonschema` **4.26.0**, **checked 2026-09-01**: the very values the bound was proposed to admit. What settles the question instead is an arithmetic, stated
-in `README.md` § *What any tool can actually run*: the conversion is exact decimal arithmetic on
+so an implementation is free to do that division in binary floating point. `multipleOf: 0.001`
+rejects `1.001`, `1.003` and `1.005` under `jsonschema` **4.26.0**, **checked 2026-09-01**: the
+very values the bound was proposed to admit. What settles the question instead is an arithmetic, stated
+in [Gatling](docs/reference/gatling.md#threshold-conversion-and-range-rules): the conversion is exact decimal arithmetic on
 the value the threshold denotes.
 What would reverse it: a JSON Schema numeric constraint defined over decimal values rather than
 binary floats, and a reason to bound the format that does not come from one target's target type.
@@ -314,14 +314,14 @@ Indices (`criterion: 0`) — they break whenever the file is edited.
 ### predicateId
 
 The identity of a predicate: its `name` if set, otherwise its `aggregation`. What it must be unique
-within is stated in [README.md](README.md) § *A predicate*; JSON Schema cannot express that
+within is stated in [`RequirementSet` Reference](docs/reference/requirement-set.md#predicate-identity-predicateid); JSON Schema cannot express that
 fallback, so the gate checks it.
 
 *Rejected*: `criterionId`, which this term replaces — it named the identity of a predicate after one
 of the two lists that hold predicates, and `criteria` and `guards` hold the same shape. The mismatch
 became load-bearing rather than untidy when uniqueness was scoped to the list: a guard carries an
 identity on the same terms a criterion does, and the gate's own failure message said `criterionId`
-of a guard. *Rejected*: `identity` — it collides with `README.md`'s Identity axis, which is about
+of a guard. *Rejected*: `identity` — it collides with [Gatling](docs/reference/gatling.md#identity)'s Identity axis, which is about
 what a target does with the key, not what the key is.
 
 *Rejected*: requiring `name` on every predicate — a name is noise where `p99` and `max` already
@@ -391,7 +391,7 @@ prose. `threshold-exceeded` — wrong direction for `gte`, `gt`, `eq`, and `neq`
 
 Provenance block on `EvaluationReport.spec` naming the implementation that computed the statistics:
 required `name` and `version`, optional `percentileMethod` (closed enum: `exact`, `hdrhistogram`,
-`t-digest`, `fixed-buckets`, `unknown`), and optional `relativeError` (`>= 0`).
+`t-digest`, `fixed-buckets`, `unknown`), and optional `relativeError` (in `[0, 1]`).
 
 *Rejected*: omitting provenance — estimated percentiles are not portable across implementations,
 so two evaluators can report different numbers for identical traffic. Free-form `percentileMethod`

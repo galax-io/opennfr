@@ -31,7 +31,7 @@ A `ratio` also had to name a metric it did not measure — an error-rate require
 because a histogram's count is the request count and OpenTelemetry defines no HTTP client request
 counter.
 
-*Would need*: an OpenTelemetry request counter, so a fraction stops having to name a metric it does not measure — and a reason to reverse the split recorded in [GLOSSARY.md § metric](../GLOSSARY.md#metric) and [README.md § A requirement says which requests once](../README.md#a-requirement-says-which-requests-once), which none has appeared.
+*Would need*: an OpenTelemetry request counter, so a fraction stops having to name a metric it does not measure — and a reason to reverse the split recorded in [GLOSSARY.md § metric](../GLOSSARY.md#metric) and [Selection once per requirement](../docs/explanation/design-decisions.md#selection-once-per-requirement), which none has appeared.
 
 **`window`** — measure only the steady phase, excluding ramp-up and ramp-down. Blocked on a
 `loadtest.phase` attribute that nothing emits. A construct whose only meaning comes from an
@@ -64,7 +64,7 @@ happens when a requirement overrides one key of an inherited map, and does a rea
 checking. The duplication it was meant to remove is largely gone anyway, since the selector is now
 written once per requirement.
 
-*Would need*: a document where the duplication actually hurts now that [`selector` is written once per requirement](../GLOSSARY.md#selector) (see also [README.md § A requirement says which requests once](../README.md#a-requirement-says-which-requests-once)), plus merge semantics stated so precisely that two consumers cannot implement them differently. The second is the hard half.
+*Would need*: a document where the duplication actually hurts now that [`selector` is written once per requirement](../GLOSSARY.md#selector) (see also [Selection once per requirement](../docs/explanation/design-decisions.md#selection-once-per-requirement)), plus merge semantics stated so precisely that two consumers cannot implement them differently. The second is the hard half.
 
 **The load profile** — stages, arrival rate, duration. *Not a "yet".* The tools do not agree on what
 an open or a closed workload model does under degradation, so borrowing the construct would import
@@ -163,10 +163,10 @@ reach one target's feature, per Principle IX) and a corresponding entry in
 **The rest of the registry** stays an idea. Five of its names are not ideas any more:
 `loadtest.request.name` and `loadtest.group.name`, which the published examples depend on,
 `loadtest.request.duration`, `loadtest.group.duration`, and `loadtest.group.cumulated_duration`.
-`README.md` defines all five and records the debt.
+[Units and Names](../docs/reference/units-and-names.md) defines all five and [Vocabulary, vantage point, and target boundaries](../docs/explanation/vocabulary-and-vantage.md#the-loadtestrequestname-portability-debt) records the debt.
 
 *Would need*: submission upstream, and something that emits the names. A namespace nobody has
-claimed and nothing publishes is a vocabulary of one, which is what the debt in `README.md` says.
+claimed and nothing publishes is a vocabulary of one, which is what [the portability debt](../docs/explanation/vocabulary-and-vantage.md#the-loadtestrequestname-portability-debt) says.
 
 ## The monitoring direction
 
