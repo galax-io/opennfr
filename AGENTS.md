@@ -1,6 +1,6 @@
 # OpenNFR — Agent Guide
 
-An open, tool-agnostic format for load testing requirements and post-run evaluation results. Two JSON Schemas (`RequirementSet` and `EvaluationReport`), a validated corpus, and one document describing every field. Consumers will be load-test adapters, post-run evaluators, and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — schemas, a corpus and a gate — and nothing renders or evaluates in this repository yet. Nothing is stable yet.
+An open, tool-agnostic format for load testing requirements and post-run evaluation results. Two JSON Schemas (`RequirementSet` and `EvaluationReport`), a validated corpus, and documentation (`README.md` and `docs/`) describing every field. Consumers will be load-test adapters, post-run evaluators, and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — schemas, a corpus and a gate — and nothing renders or evaluates in this repository yet. Nothing is stable yet.
 
 ## Role
 
@@ -22,11 +22,11 @@ A change is done when the tests above pass and the jobs of `lefthook.yml`, the f
 
 ## Structure
 
-`README.md` -> the format: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `docs/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
+`README.md` and `docs/` -> the format documentation: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `ideas/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
 
 ## Architecture
 
-The schema decides; `README.md` explains it, and is the only document that describes a field or states what a target can assert — a second target is a second section there, not a second file. `GLOSSARY.md` defines the terms the schema carries. Compatibility-sensitive: any OpenTelemetry semantic convention name borrowed by the format, and any field name that appears in a published example.
+The schema decides; `README.md` and `docs/` explain it, keeping each field description and target reach statement in one place so copies do not drift — a second target is a second section, not a second copy. `GLOSSARY.md` defines the terms the schema carries. Compatibility-sensitive: any OpenTelemetry semantic convention name borrowed by the format, and any field name that appears in a published example.
 
 ## Test Model
 
@@ -37,7 +37,7 @@ The test rules are the constitution's Principle III; this is how each layer runs
 | gate | the published documents: `scripts/verify.sh` | `bash scripts/verify.sh` |
 | shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` | `bash <suite>_test.sh` |
 
-`scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks README GFM tables, markdown links (including reference definitions), `docs/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published.
+`scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks GFM tables across `README.md` and `docs/`, markdown links (including reference definitions), `ideas/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published.
 
 ## Boundaries
 
@@ -45,7 +45,7 @@ The test rules are the constitution's Principle III; this is how each layer runs
 
 **Ask first**, when the task or its spec does not already say so: a new or upgraded dependency, a breaking change of a published API or a serialized format, a change of how a release is built or published, a licence change, a change of an OpenTelemetry name the format borrows or of a field name in a published example. Others depend on these, and a published version cannot be taken back. With no one to answer, leave that part undone and say so in the answer.
 
-**Never:** link into `docs/` from outside it (name the path in a code span); weaken a check of `scripts/verify.sh` to make a change pass.
+**Never:** link into `ideas/` from outside it (name the path in a code span); weaken a check of `scripts/verify.sh` to make a change pass.
 
 ## Release
 

@@ -14,7 +14,7 @@ format unless at least one surveyed target can assert it exactly.* That is neces
 sufficient — a construct must also not enter solely to reach one target's feature.
 
 ```bash
-git rm -r docs && bash scripts/verify.sh    # stays green, by rule and by gate
+git rm -r ideas && bash scripts/verify.sh    # stays green, by rule and by gate
 ```
 
 ---

@@ -20,7 +20,7 @@ renderer that turns a requirement into a load generator's own assertions, and no
 in any language here. You can write a requirement or an evaluation report, validate it, review it
 and keep it in version control. You cannot yet execute it from this repository.
 
-`docs/` holds ideas — constructs the format does not have. Nothing on this page links there.
+`ideas/` holds ideas — constructs the format does not have. Nothing on this page links there.
 
 ---
 
@@ -541,7 +541,7 @@ not yet implemented in this repository):
   (with mode-specific caveats in § *JMeter*).
 
 A span no tool brackets for you is still a vocabulary of one, and what it would take is argued
-under `docs/`, which this page does not link into.
+under `ideas/`, which this page does not link into.
 
 ### Selection attributes
 
@@ -1142,7 +1142,7 @@ when present), `actualValue` (required on `pass` and `fail`), `outcome`, and `re
 ## What is not in the format yet
 
 Real needs, deliberately absent. Each would add either a dependency the format cannot honour or a
-knob before anyone has asked for one. Each is argued under `docs/`, which this page does not link
+knob before anyone has asked for one. Each is argued under `ideas/`, which this page does not link
 into.
 
 | Idea | Why not |
@@ -1175,7 +1175,7 @@ disagreement. The word `workload` is reserved and unused for exactly that.
 | [GLOSSARY.md](GLOSSARY.md) | the terms, each with the alternative that was rejected |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | how to propose a change |
 | [`examples/`](examples/) | validated documents |
-| `docs/` | ideas — constructs the format does not have |
+| `ideas/` | ideas — constructs the format does not have |
 
 ## License
 
