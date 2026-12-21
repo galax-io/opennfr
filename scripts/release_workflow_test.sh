@@ -139,7 +139,7 @@ if command -v git-cliff >/dev/null 2>&1; then
   # A contributor with no login (an e-mail GitHub does not know) and a bot must not reach the list, nor its heading.
   contributors_notes() { # <JSON list of contributors> -> the notes of v0.2.0 with them, on stdout
     (cd "$tmp/work" && git-cliff --config cliff.toml --context -o "$tmp/ctx0.json" --tag v0.2.0 v0.1.0..v0.2.0 >/dev/null 2>&1 &&
-      python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1])); c[0]["github"]={"contributors":json.loads(sys.argv[3])}; json.dump(c,open(sys.argv[2],"w"))' "$tmp/ctx0.json" "$tmp/ctx.json" "$1" &&
+      jq --argjson c "$1" '.[0].github = {contributors: $c}' "$tmp/ctx0.json" >"$tmp/ctx.json" &&
       git-cliff --config cliff.toml --from-context "$tmp/ctx.json" --strip header)
   }
   people='[{"username":"dependabot[bot]","pr_number":1,"pr_labels":[],"is_first_time":true},{"username":null,"pr_number":2,"pr_labels":[],"is_first_time":true},{"username":"alice","pr_number":3,"pr_labels":[],"is_first_time":true},{"username":"bob","pr_number":4,"pr_labels":[],"is_first_time":false}]'

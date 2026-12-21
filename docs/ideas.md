@@ -9,9 +9,9 @@ route out is in `CONTRIBUTING.md`: an issue that argues it, a glossary entry rec
 rejected, the schema, and then the entry here is **deleted**. A note that has become a rule is a
 second source for one decision.
 
-The floor for admission, from the constitution: *a construct MUST NOT enter the format unless at
-least one surveyed target can assert it exactly.* That is necessary and not sufficient — a
-construct must also not enter solely to reach one target's feature.
+The floor for admission, from the constitution: *a `RequirementSet` construct MUST NOT enter the
+format unless at least one surveyed target can assert it exactly.* That is necessary and not
+sufficient — a construct must also not enter solely to reach one target's feature.
 
 ```bash
 git rm -r docs && bash scripts/verify.sh    # stays green, by rule and by gate
@@ -45,7 +45,7 @@ generator provides. *Would need*: a store, described somewhere, chosen by somebo
 
 **`severity` + `gate`** — `blocker | warning | info` on a criterion, and a policy turning many
 results into one. Today any failed criterion fails the run, which is enough. `gate` was written when
-this project expected to compute the outcome itself, which it no longer does. A worked example of
+this project expected to compute the outcome itself, which `RequirementSet` does not carry. A worked example of
 its cost: an early draft's `onNoData: fail` meant a run in which nothing failed produced no series
 carrying `error.type`, hence no data, hence a failed run — the system was perfect and the gate said
 no.
@@ -90,26 +90,6 @@ Apdex is **composite** and reduces to none.
 
 *Would need*: a banded classification carrying a second threshold, and an aggregation that weights the bands — each argued on its own merits rather than as a step toward apdex, because a scoring policy that arrives one field at a time is still a scoring policy inside a format whose argument is that it has none.
 
-## A result document
-
-**A result document.** `Verdict` — the result of checking one predicate: `pass | warn | fail | noData | skipped`. `Outcome`
-— the aggregate: `pass | warn | fail | inconclusive`. `EvaluationReport` — the schema that would
-carry them, using **existing** OpenTelemetry attributes for run identity (`test.suite.name`,
-`cicd.pipeline.run.id`, `service.name`, `deployment.environment.name`) rather than fields of its
-own, which is what would let a report correlate with the traces of the same run without glue.
-
-Nothing produces one. The first design had this project evaluating — reading normalised series,
-computing each statistic itself — and that is what made a result document necessary. Constitution
-2.0.0 reversed it: the target computes its own statistic, asserts against it, and reports. The cost
-is stated rather than hidden — two targets asserting the same criterion need not produce the same
-number, and no rule can make them.
-
-`inconclusive` is struck specifically: no surveyed target has a third outcome, so nothing could
-produce one. The distinction it protected survives as a `guard`.
-
-*Would need*: something that computes or collects a result; a vocabulary that is a target's or is
-declared per target; and whatever it says about missing data being producible by a real target.
-
 ## Reaching a tool
 
 **Adapter** — renames metrics to canonical names, converts units, renames the tool's labelling into
@@ -130,12 +110,11 @@ whose argument is that it has no DSL is unsolved.
 
 **The conformance ladder** — `report` / `assert` / `abort`, cumulative levels describing how deeply
 a tool is integrated, where `report` was a complete mode rather than a degraded one. Retired by
-constitution 2.0.0: the rungs were steps on a path ending in post-run evaluation, and with
-evaluation out of scope the bottom rung guarantees nothing anything can consume. What replaces it
-is not an ordinal — what a target can assert, what it cannot, how it names things and how its units
-convert are declared per capability, each claim dated and sourced.
+constitution 2.0.0. Even with post-run evaluation back in scope via `EvaluationReport`, the ordinal
+ladder stays retired: what a target can assert, what it cannot, how it names things and how its
+units convert are declared per capability, each claim dated and sourced.
 
-*Would need*: post-run evaluation to return to scope, which would make a bottom rung mean something again. Nothing else revives an ordinal.
+*Would need*: a concrete consumer needing a single ordered integration level rather than per-capability declarations. Nothing else revives an ordinal.
 
 **A reference implementation.** Anticipated in Go and never started. What survives is the technique
 rather than the design: pointers for mutually exclusive variants so no custom unmarshaler is

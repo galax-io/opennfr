@@ -1,8 +1,9 @@
 # Glossary
 
 The terms the format carries. Every one appears in
-[`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json)
-or in the gate that validates against it.
+[`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json),
+[`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json),
+or in the gate that validates against them.
 
 What each term *does* is in [README.md](README.md). This page says what it **means** and what it
 displaced — the *Rejected* line is the durable part, because it outlives the term it protects.
@@ -43,12 +44,17 @@ property of the **system**; a guard states a condition of the **run** that the c
 A test that was meant to push 200 rps, pushed 5, and shows a beautiful p95 has green criteria and
 measured nothing.
 
-The format defines no third report state for a violated guard. No surveyed target can produce one,
-and a construct nothing can honour is a silent green of its own.
+The format defines no fourth `inconclusive` outcome for a violated guard. In post-run evaluation
+(`EvaluationReport`), a violated guard itself carries `outcome: fail` with
+`reason: threshold-not-met`, while the requirement's criteria and the requirement itself carry
+`outcome: not-assertable` with `reason: guard-violated`: green latency measured under an
+invalid load regime is never recorded as `pass`, and the system under test is not blamed for a
+generator or environment shortfall.
 
 *Rejected*: `precondition` — verbose. `context` / `given` — fail to convey that this is a checkable
 statement rather than metadata. `workload` — reserved, see below. `inconclusive` as its outcome —
-struck in constitution 2.0.0 for the reason above.
+struck in constitution 2.0.0 and kept out in 6.0.0 in favour of the three-outcome vocabulary
+(`pass`, `fail`, `not-assertable`).
 
 ### selector
 
@@ -298,6 +304,84 @@ prefix is reserved.
 
 *Rejected*: arbitrary extra fields anywhere — an unknown field is a typo far more often than an
 extension, and treating it as an extension is how a misspelled `agregation:` turns a run green.
+
+### EvaluationReport
+
+The result document, `kind: EvaluationReport`. An envelope — `apiVersion`, `kind`, `metadata` —
+over `spec`: the source `requirementSet` reference, optional `run.attributes` (OpenTelemetry
+semantic convention attributes), required `evaluator` provenance, the aggregate `outcome`, and
+one result entry per requirement in the source `RequirementSet`.
+
+*Rejected*: `TestReport` — ties the result to a test runner rather than to a `RequirementSet`.
+`ResultSet` — vague and invites confusion with SQL result sets. `AssertionReport` — ties post-run
+evaluation back to one load generator's native assertion artifact.
+
+### outcome
+
+The canonical three-state verdict vocabulary used at every level of an `EvaluationReport`
+(`paths[]`, predicate, requirement, and `spec.outcome`):
+
+- `pass` — the evaluated condition held and its applicability guards held;
+- `fail` — a threshold was violated (`threshold-not-met`);
+- `not-assertable` — the condition could not be asserted against the system (a violated or
+  unassertable guard, a missing path, absent data, or an unsupported construct).
+
+Roll-up precedence is `fail > not-assertable > pass`. When a `guard` fails, it carries
+`outcome: fail` (`reason: threshold-not-met`) while every criterion (and every entry in its
+`paths[]`) and the requirement itself carry `outcome: not-assertable` (`reason: guard-violated`).
+When a `guard` is `not-assertable` and none failed, no criterion or `paths[]` entry may carry
+`pass`, and the requirement rolls up to `fail` if a criterion failed or `not-assertable`
+otherwise.
+
+*Rejected*: `warn` — introduces a scoring policy before a concrete need exists. `noData` and
+`skipped` — split what is operationally one outcome (`not-assertable`) and cause tools to disagree
+on naming; the cause lives in `reason` instead. `inconclusive` — struck in constitution 2.0.0.
+`error` / `unknown` — overlap with `not-assertable` without defining distinct consumer behavior.
+
+### reason
+
+A closed enumeration explaining why an outcome is `fail` or `not-assertable`:
+
+- `threshold-not-met` — required on `fail` predicates and paths (and the only allowed reason on a
+  `fail` requirement);
+- `guard-violated`, `path-not-found`, `no-data`, `unsupported-construct` — allowed on
+  `not-assertable` outcomes.
+
+Forbidden when `outcome` is `pass`.
+
+*Rejected*: free-form string messages as the primary discriminator — two producers cannot match on
+prose. `threshold-exceeded` — wrong direction for `gte`, `gt`, `eq`, and `neq` predicates.
+
+### evaluator
+
+Provenance block on `EvaluationReport.spec` naming the implementation that computed the statistics:
+required `name` and `version`, optional `percentileMethod` (closed enum: `exact`, `hdrhistogram`,
+`t-digest`, `fixed-buckets`, `unknown`), and optional `relativeError` (`>= 0`).
+
+*Rejected*: omitting provenance — estimated percentiles are not portable across implementations,
+so two evaluators can report different numbers for identical traffic. Free-form `percentileMethod`
+strings — drift across tools.
+
+### actualValue
+
+The numeric measurement reported for a predicate or a single `paths[]` entry in the predicate's
+`unit`. Required when `outcome` is `pass` or `fail` (unless a predicate carries `paths[]` instead
+of a scalar value). Mutually exclusive with `paths` on `predicateResult`.
+
+*Rejected*: `measured` — a second name for the same quantity alongside `actualValue` would violate
+Principle II (no aliases). `value` — ambiguous beside `threshold`. `observed` — drifts from
+`actualValue`.
+
+### paths
+
+Per-position breakdown array on a `predicateResult` for quantified selectors (such as
+`{loadtest.request.name: "*"}`). Each entry records `path` (non-empty ordered list of recorded
+group names outermost first, followed by the request name when present), optional `actualValue`
+(required on `pass` and `fail`), `outcome`, and `reason`. Mutually exclusive with scalar
+`actualValue` on `predicateResult`.
+
+*Rejected*: delimiter-joined path strings (for example `"Checkout / POST /checkout"`) — breaks
+whenever a recorded group or request name contains the delimiter.
 
 ---
 
