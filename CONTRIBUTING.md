@@ -9,7 +9,7 @@ narrow and every added word is a cost paid by every reader.
 | | |
 |---|---|
 | [README.md](README.md) | overview and quick start |
-| [docs/index.md](docs/index.md) | the format documentation: how-to guides, reference, and explanation |
+| [docs/index.md](docs/index.md) | the format documentation: tutorials, how-to guides, reference, and explanation |
 | [`schema/`](schema/) | the JSON Schemas — what actually decides |
 | [`examples/`](examples/) | validated documents; the gate fails if one stops validating |
 | [GLOSSARY.md](GLOSSARY.md) | the terms, each with the alternative that was rejected |

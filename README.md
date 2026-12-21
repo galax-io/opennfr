@@ -54,6 +54,7 @@ bash scripts/verify.sh
 
 Start at the **[documentation home](docs/index.md)**:
 
+- **[Tutorials](docs/tutorials/index.md)** — Step-by-step lesson taking you from an empty YAML file to a validated `RequirementSet` with a guard and criteria.
 - **[How-to guides](docs/how-to/index.md)** — Goal-oriented recipes for writing `RequirementSet` requirements, recording `EvaluationReport` results, and validating YAML documents.
 - **[Reference](docs/reference/index.md)** — Complete field specifications for `RequirementSet` and `EvaluationReport`, the closed `unit` and canonical metric tables, and target capability descriptions for Gatling and JMeter.
 - **[Explanation](docs/explanation/index.md)** — Design rationale, comparison against surveyed formats, vantage-point and vocabulary rules, and current format boundaries.
