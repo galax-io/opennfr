@@ -8,7 +8,8 @@ narrow and every added word is a cost paid by every reader.
 
 | | |
 |---|---|
-| [README.md](README.md) | the format: what it is, and every field |
+| [README.md](README.md) | overview and quick start |
+| [docs/index.md](docs/index.md) | the format documentation: how-to guides, reference, and explanation |
 | [`schema/`](schema/) | the JSON Schemas — what actually decides |
 | [`examples/`](examples/) | validated documents; the gate fails if one stops validating |
 | [GLOSSARY.md](GLOSSARY.md) | the terms, each with the alternative that was rejected |
@@ -43,7 +44,7 @@ downstream consumer breaks on.
 
 An example must be a **case** — a question somebody actually has — not a listing of available
 fields. A `RequirementSet` example must also be runnable: every predicate has to be assertable by
-a real load generator, which today means Gatling. [README.md](README.md) says what Gatling can
+a real load generator, which today means Gatling. [Gatling Target Reference](docs/reference/gatling.md) says what Gatling can
 reach (automated target-reach checks move to the Go SDK rather than `scripts/verify.sh`). An
 `EvaluationReport` example shows a realistic post-run evaluation produced against a
 `RequirementSet`.

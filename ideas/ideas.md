@@ -31,7 +31,7 @@ A `ratio` also had to name a metric it did not measure — an error-rate require
 because a histogram's count is the request count and OpenTelemetry defines no HTTP client request
 counter.
 
-*Would need*: an OpenTelemetry request counter, so a fraction stops having to name a metric it does not measure — and a reason to reverse the split recorded in [GLOSSARY.md § metric](../GLOSSARY.md#metric) and [README.md § A requirement says which requests once](../README.md#a-requirement-says-which-requests-once), which none has appeared.
+*Would need*: an OpenTelemetry request counter, so a fraction stops having to name a metric it does not measure — and a reason to reverse the split recorded in [GLOSSARY.md § metric](../GLOSSARY.md#metric) and [Selection once per requirement](../docs/explanation/design-decisions.md#selection-once-per-requirement), which none has appeared.
 
 **`window`** — measure only the steady phase, excluding ramp-up and ramp-down. Blocked on a
 `loadtest.phase` attribute that nothing emits. A construct whose only meaning comes from an
@@ -64,7 +64,7 @@ happens when a requirement overrides one key of an inherited map, and does a rea
 checking. The duplication it was meant to remove is largely gone anyway, since the selector is now
 written once per requirement.
 
-*Would need*: a document where the duplication actually hurts now that [`selector` is written once per requirement](../GLOSSARY.md#selector) (see also [README.md § A requirement says which requests once](../README.md#a-requirement-says-which-requests-once)), plus merge semantics stated so precisely that two consumers cannot implement them differently. The second is the hard half.
+*Would need*: a document where the duplication actually hurts now that [`selector` is written once per requirement](../GLOSSARY.md#selector) (see also [Selection once per requirement](../docs/explanation/design-decisions.md#selection-once-per-requirement)), plus merge semantics stated so precisely that two consumers cannot implement them differently. The second is the hard half.
 
 **The load profile** — stages, arrival rate, duration. *Not a "yet".* The tools do not agree on what
 an open or a closed workload model does under degradation, so borrowing the construct would import
