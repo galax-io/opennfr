@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository owns the OpenNFR format for load testing requirements and post-run evaluation results: its JSON Schemas (`RequirementSet` and `EvaluationReport`), the document that describes every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
+This repository owns the OpenNFR format for load testing requirements and post-run evaluation results: its JSON Schemas (`RequirementSet` and `EvaluationReport`), the documentation (`README.md` and `docs/`) that describes every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
 
 ## Core Principles
 
@@ -39,7 +39,7 @@ unusable across tools because their words meant different things in different pl
 - Derived quantities (throughput, error rate) MUST NOT become metrics. They are computed by
   aggregation from metrics that already exist.
 - Composite quantities MUST NOT become metrics either, for the opposite reason: they reduce to
-  no construct the format has. apdex is the case on the record, and `docs/ideas.md` carries what
+  no construct the format has. apdex is the case on the record, and `ideas/ideas.md` carries what
   would have to become true before it could enter.
 
 **Rationale**: a second vocabulary is a second source of truth, and the two diverge as
@@ -152,14 +152,16 @@ it — in one place, because two copies drift.
 
 Unsettled work is contained, and the containment is checkable rather than declared.
 
-- `docs/` holds **ideas and nothing else**: constructs the format does not have, each to be
-  built, reworked or dropped. Documentation of what the format *is* MUST NOT live there.
-- **Nothing outside `docs/` may link into it.** An outside reference names a path in prose,
-  inside a code span, never as markdown link syntax. Links out of `docs/` into the format are
-  permitted and expected — an argument about a construct has to name what it would change.
+- `ideas/` holds **ideas and nothing else**: constructs the format does not have, each to be
+  built, reworked or dropped. Documentation of what the format *is* lives in `README.md` and
+  `docs/` and MUST NOT live in `ideas/`.
+- **Nothing outside `ideas/` may link into it.** An outside reference names a path in prose,
+  inside a code span, never as markdown link syntax. Links out of `ideas/` into the format
+  (`README.md`, `docs/`, `GLOSSARY.md`) are permitted and expected — an argument about a
+  construct has to name what it would change.
 - Every idea MUST state what would have to become true before it could enter the format.
 - `scripts/verify.sh` MUST fail on any markdown link crossing the boundary the wrong way, and
-  `git rm -r docs && bash scripts/verify.sh` MUST stay green. `specs/` is exempt: it is read as
+  `git rm -r ideas && bash scripts/verify.sh` MUST stay green. `specs/` is exempt: it is read as
   history, not as documentation.
 
 **Rationale**: the failure this prevents is "it mostly works, call it v1". A notice on something
@@ -205,4 +207,4 @@ to what one tool runs today is that tool's format.
 - A violation is fixed or the constitution is amended, never silently accepted.
 - A plan's Constitution Check names only the principles the change touches.
 
-**Version**: 6.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-21
+**Version**: 7.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-21

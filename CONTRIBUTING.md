@@ -12,12 +12,12 @@ narrow and every added word is a cost paid by every reader.
 | [`schema/`](schema/) | the JSON Schemas — what actually decides |
 | [`examples/`](examples/) | validated documents; the gate fails if one stops validating |
 | [GLOSSARY.md](GLOSSARY.md) | the terms, each with the alternative that was rejected |
-| `docs/` | **ideas** — constructs the format does not have. Nothing here links into it |
+| `ideas/` | **ideas** — constructs the format does not have. Nothing here links into it |
 
 ## How an idea becomes part of the format
 
 ```
-an idea in docs/  ->  argued in an issue  ->  a GLOSSARY.md entry with a rejected
+an idea in ideas/  ->  argued in an issue  ->  a GLOSSARY.md entry with a rejected
 alternative  ->  the schema  ->  the idea's note is deleted
 ```
 

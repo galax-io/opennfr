@@ -8,7 +8,7 @@ or in the gate that validates against them.
 What each term *does* is in [README.md](README.md). This page says what it **means** and what it
 displaced — the *Rejected* line is the durable part, because it outlives the term it protects.
 
-Words for constructs the format does not have are in `docs/`, not here.
+Words for constructs the format does not have are in `ideas/`, not here.
 
 ---
 

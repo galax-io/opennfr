@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# verify.sh — lean CI gate for OpenNFR schemas, corpus, README tables, docs/ isolation, and language.
+# verify.sh — lean CI gate for OpenNFR schemas, corpus, published docs tables, ideas/ isolation, and language.
 #
 # Uses standard CLI tools only (jv, mikefarah/yq v4, jq, awk, git) — no Python and no custom
 # application code. Target reach checking (Gatling capability tables) belongs in the upcoming
@@ -700,7 +700,7 @@ if [ "$fail" -eq "$rep_fail_before" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-section "README tables are well-formed GFM"
+section "Published docs tables are well-formed GFM"
 check_gfm_tables() {
   awk '
   function cell_count(line,    s, i, n, ch, bs, open, j, rlen, cols, in_tick) {
@@ -805,31 +805,44 @@ if check_gfm_tables "$tmp/tbl_delim_bad.md" >/dev/null 2>&1; then
   bad "GFM table selftest accepted mismatched delimiter"
 fi
 
-if ! gfm_out="$(check_gfm_tables README.md 2>&1)"; then
-  bad "README.md GFM tables malformed: $gfm_out"
-else
-  tbl_count="$(printf '%s\n' "$gfm_out" | awk -F'[= ]' '/^TABLES=/ { print $2 }')"
-  if [ -z "$tbl_count" ] || [ "$tbl_count" -lt 15 ]; then
-    bad "README.md: scanned ${tbl_count:-0} GFM tables, expected >= 15"
+git ls-files -z --cached --others --exclude-standard >"$tmp/all_files.z"
+total_tables=0
+gfm_files=0
+while IFS= read -r -d '' f; do
+  case "$f" in
+    README.md | docs/*.md) ;;
+    *) continue ;;
+  esac
+  [ -f "$f" ] || continue
+  gfm_files=$((gfm_files + 1))
+  if ! gfm_out="$(check_gfm_tables "$f" 2>&1)"; then
+    bad "$f GFM tables malformed: $gfm_out"
+  else
+    tbl_count="$(printf '%s\n' "$gfm_out" | awk -F'[= ]' '/^TABLES=/ { print $2 }')"
+    total_tables=$((total_tables + ${tbl_count:-0}))
   fi
+done <"$tmp/all_files.z"
+if [ "$gfm_files" -eq 0 ]; then
+  bad "no published documentation files scanned for GFM tables"
+elif [ "$total_tables" -lt 15 ]; then
+  bad "published docs: scanned $total_tables GFM tables across $gfm_files file(s), expected >= 15"
 fi
-section_ok "README.md: ${tbl_count:-0} well-formed GFM tables"
+section_ok "GFM tables: $total_tables well-formed table(s) across $gfm_files file(s)"
 
 # ---------------------------------------------------------------------------
-section "docs/ is isolated"
-git ls-files -z --cached --others --exclude-standard >"$tmp/all_files.z"
-stray_docs="$(tr '\0' '\n' <"$tmp/all_files.z" | awk '/^docs\// && !/\.md$/ { print }')"
-if [ -n "$stray_docs" ]; then
-  bad "non-markdown file(s) under docs/: $stray_docs"
+section "ideas/ is isolated"
+stray_ideas="$(tr '\0' '\n' <"$tmp/all_files.z" | awk '/^ideas\// && !/\.md$/ { print }')"
+if [ -n "$stray_ideas" ]; then
+  bad "non-markdown file(s) under ideas/: $stray_ideas"
 fi
 
-if [ -f docs/ideas.md ]; then
-  entries="$(awk '/^\*\*/ { n++ } END { print n+0 }' docs/ideas.md)"
-  needs="$(awk '{ c += gsub(/\*Would need\*/, "") } END { print c+0 }' docs/ideas.md)"
+if [ -f ideas/ideas.md ]; then
+  entries="$(awk '/^\*\*/ { n++ } END { print n+0 }' ideas/ideas.md)"
+  needs="$(awk '{ c += gsub(/\*Would need\*/, "") } END { print c+0 }' ideas/ideas.md)"
   if [ "$entries" -eq 0 ]; then
-    bad "docs/ideas.md: no idea entries found"
+    bad "ideas/ideas.md: no idea entries found"
   elif [ "$entries" -ne "$needs" ]; then
-    bad "docs/ideas.md: $entries ideas, $needs say *Would need* (Principle VIII)"
+    bad "ideas/ideas.md: $entries ideas, $needs say *Would need* (Principle VIII)"
   fi
 fi
 
@@ -911,13 +924,13 @@ cat >"$tmp/link_selftest.md" <<'MD'
 [c](z.md)
 ```
 [u](https://example.com)
-\`[e](docs/e.md)\`
-```yaml``` [f](docs/f.md)
-`a `` b` [h](docs/h.md)
-[ref]: docs/r.md
+\`[e](ideas/e.md)\`
+```yaml``` [f](ideas/f.md)
+`a `` b` [h](ideas/h.md)
+[ref]: ideas/r.md
 MD
 got_links="$(extract_links "$tmp/link_selftest.md" | tr '\n' ' ')"
-want_links="x.md docs/e.md docs/f.md docs/h.md docs/r.md "
+want_links="x.md ideas/e.md ideas/f.md ideas/h.md ideas/r.md "
 if [ "$got_links" != "$want_links" ]; then
   bad "link extractor selftest failed: got '$got_links', want '$want_links'"
 fi
@@ -929,7 +942,7 @@ while IFS= read -r -d '' f; do
     *.md) ;;
     *) continue ;;
   esac
-  # Principle VIII: only specs/ is exempt from the docs/ isolation check.
+  # Principle VIII: only specs/ is exempt from the ideas/ isolation check.
   case "$f" in
     specs/*) continue ;;
   esac
@@ -956,12 +969,12 @@ while IFS= read -r -d '' f; do
       bad "$f -> $target (missing)"
     fi
     case "$f" in
-      docs/*) ;;
+      ideas/*) ;;
       *)
         canon="$(cd "$(dirname "$resolved")" 2>/dev/null && printf '%s/%s' "$(pwd)" "$(basename "$resolved")" || printf '%s' "$resolved")"
         case "$canon" in
-          "$root_dir/docs" | "$root_dir/docs/"*)
-            bad "$f links into docs/ -> $target"
+          "$root_dir/ideas" | "$root_dir/ideas/"*)
+            bad "$f links into ideas/ -> $target"
             ;;
         esac
         ;;
@@ -969,7 +982,7 @@ while IFS= read -r -d '' f; do
   done < <(extract_links "$f")
 done <"$tmp/all_files.z"
 [ "$scanned_links" -gt 0 ] || bad "no markdown links scanned"
-section_ok "docs/ is markdown-only, ideas balanced, and $scanned_links links checked (none into docs/)"
+section_ok "ideas/ is markdown-only, ideas balanced, and $scanned_links links checked (none into ideas/)"
 
 # ---------------------------------------------------------------------------
 section "Docs are English"
