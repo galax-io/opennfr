@@ -40,66 +40,20 @@ run_verify() {
   (cd "$1" && bash scripts/verify.sh 2>&1)
 }
 
-split_tables_to_docs() { # repo_dir, docs_relpath -> moves all GFM table blocks from README.md to docs_relpath
-  local d="$1" out="$2"
-  mkdir -p "$d/$(dirname "$out")"
-  awk -v tbl_out="$d/$out" '
-    function is_delim(l) {
-      return (l ~ /^[ \t]*\|?([ \t]*:?-+:?[ \t]*\|)+([ \t]*:?-+:?[ \t]*\|?)?[ \t]*$/)
-    }
-    BEGIN {
-      print "# Reference Tables" > tbl_out
-      print "" >> tbl_out
-      n = 0; fence = ""; fence_len = 0
-    }
-    { lines[++n] = $0 }
-    function emit_doc_line(l) {
-      gsub(/\]\(schema\//, "](../schema/", l)
-      gsub(/\]\(examples\//, "](../examples/", l)
-      gsub(/\]\(GLOSSARY\.md/, "](../GLOSSARY.md", l)
-      gsub(/\]\(CONTRIBUTING\.md/, "](../CONTRIBUTING.md", l)
-      print l >> tbl_out
-    }
-    END {
-      in_table = 0
-      for (i = 1; i <= n; i++) {
-        line = lines[i]
-        if (fence == "") {
-          if (line ~ /^[ ]{0,3}(`{3,}|~{3,})/) {
-            match(line, /(`{3,}|~{3,})/)
-            fc = substr(line, RSTART, 1)
-            flen = RLENGTH
-            rest = substr(line, RSTART + RLENGTH)
-            if (fc != "`" || index(rest, "`") == 0) {
-              fence = fc; fence_len = flen
-              in_table = 0
-              print line
-              continue
-            }
-          }
-          if (in_table) {
-            if (line ~ /\|/) {
-              emit_doc_line(line)
-              continue
-            } else {
-              in_table = 0
-              print "" >> tbl_out
-            }
-          } else if (i < n && line ~ /\|/ && is_delim(lines[i+1])) {
-            emit_doc_line(line)
-            emit_doc_line(lines[i+1])
-            i++
-            in_table = 1
-            continue
-          }
-        } else if (line ~ ("^[ ]{0,3}" fence "{" fence_len ",}[ \t]*$")) {
-          fence = ""; fence_len = 0
-        }
-        print line
-      }
-    }
-  ' "$d/README.md" >"$d/README.md.tmp"
-  mv "$d/README.md.tmp" "$d/README.md"
+# Leaves the published documents with exactly the given number of GFM tables, wherever the
+# documentation keeps its own: every table row goes, every file stays, so no link breaks.
+set_tables() { # repo_dir, tables in README.md, tables in docs/tables.md
+  local d="$1" f i
+  while IFS= read -r -d '' f; do
+    awk '!/^[ \t]*\|/' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+  done < <(find "$d/README.md" "$d/docs" -name '*.md' -print0)
+  for ((i = 0; i < $2; i++)); do
+    printf '\n| a | b |\n|---|---|\n| 1 | 2 |\n' >>"$d/README.md"
+  done
+  printf '# Tables\n' >"$d/docs/tables.md"
+  for ((i = 0; i < $3; i++)); do
+    printf '\n| a | b |\n|---|---|\n| 1 | 2 |\n' >>"$d/docs/tables.md"
+  done
 }
 
 echo "verify.sh"
@@ -176,12 +130,12 @@ else
   bad "T8 ideas/ideas.md linking out into docs/index.md passes" "ideas/ideas.md does not exist"
 fi
 
-# T9: moving GFM tables from README.md into docs/reference.md preserves total >= 15 and passes
-d="$(new_copy tables-split)"
-split_tables_to_docs "$d" "docs/reference.md"
+# T9: the tables of README.md and docs/ count together, and 15 of them are enough
+d="$(new_copy tables-enough)"
+set_tables "$d" 1 14
 out="$(run_verify "$d")"
 rc=$?
-check "T9 GFM tables moved to docs/reference.md pass" "$rc" "rc=$rc: $out"
+check "T9 15 GFM tables across README.md and docs/ pass" "$([ "$rc" -eq 0 ] && grep -q 'GFM tables: 15 well-formed' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
 
 # T10: malformed GFM table in docs/reference.md fails
 d="$(new_copy docs-bad-table)"
@@ -191,13 +145,12 @@ out="$(run_verify "$d")"
 rc=$?
 check "T10 malformed GFM table in docs/reference.md fails" "$([ "$rc" -ne 0 ] && grep -q 'docs/reference.md.*GFM tables malformed' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
 
-# T11: dropping total GFM tables across README.md + docs/ below 15 fails
+# T11: one table fewer across README.md and docs/ fails
 d="$(new_copy tables-floor)"
-split_tables_to_docs "$d" "docs/reference.md"
-rm "$d/docs/reference.md"
+set_tables "$d" 1 13
 out="$(run_verify "$d")"
 rc=$?
-check "T11 total GFM tables below 15 fails" "$([ "$rc" -ne 0 ] && grep -q 'expected >= 15' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+check "T11 14 GFM tables across README.md and docs/ fail" "$([ "$rc" -ne 0 ] && grep -q 'scanned 14 GFM tables.*expected >= 15' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
 
 # T12: broken markdown link inside docs/index.md fails
 d="$(new_copy docs-broken-link)"
