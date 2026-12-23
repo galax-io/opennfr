@@ -35,3 +35,7 @@ jobs:
       # runs these blocks with errexit but not pipefail — a failing gate would
       # look green.
       - run: bash scripts/verify.sh
+
+      # the gate is only as good as its own tests, so they run where it does
+      - name: Test the gate
+        run: bash scripts/verify_test.sh
