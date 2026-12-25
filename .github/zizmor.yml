@@ -1,0 +1,6 @@
+# Narrow zizmor exclusions for pre-existing findings.
+rules:
+  cache-poisoning:
+    ignore:
+      # Pre-existing setup-go caching in verify.yml (out of scope for reusable workflow adoption).
+      - verify.yml
