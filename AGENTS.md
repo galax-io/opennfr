@@ -45,7 +45,7 @@ The test rules are the constitution's Principle III; this is how each layer runs
 
 **Ask first**, when the task or its spec does not already say so: a new or upgraded dependency, a breaking change of a published API or a serialized format, a change of how a release is built or published, a licence change, a change of an OpenTelemetry name the format borrows or of a field name in a published example. Others depend on these, and a published version cannot be taken back. With no one to answer, leave that part undone and say so in the answer.
 
-**Never:** link into `ideas/` from outside it (name the path in a code span); weaken a check of `scripts/verify.sh` to make a change pass.
+**Never:** link into `ideas/` from outside it (name the path in a code span); weaken a check of `scripts/verify.sh` to make a change pass; write explanatory comments inside function, method, or test bodies (comments are strictly for package/declaration documentation and mandatory tool directives); when changing code that holds such a comment, remove it and rework the code it excuses.
 
 ## Release
 
