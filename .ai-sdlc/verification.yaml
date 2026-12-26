@@ -1,0 +1,18 @@
+image: golang:1.26-trixie
+# The gate reads the schemas with jv, yq and jq, which the image has not; jv and yq are of the versions verify.yml runs.
+install: |
+  set -e
+  case "$(uname -m)" in
+    x86_64) arch=amd64 sum=b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f ;;
+    aarch64) arch=arm64 sum=8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309 ;;
+    *) echo "no jq for $(uname -m)" >&2; exit 1 ;;
+  esac
+  mkdir -p "$HOME/.local/bin"
+  curl -fsSL -o "$HOME/.local/bin/jq" "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-$arch"
+  echo "$sum  $HOME/.local/bin/jq" | sha256sum -c -
+  chmod +x "$HOME/.local/bin/jq"
+  GOBIN="$HOME/.local/bin" go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0
+  GOBIN="$HOME/.local/bin" go install github.com/mikefarah/yq/v4@v4.55.1
+verification:
+  build: bash scripts/verify.sh
+  test: rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
