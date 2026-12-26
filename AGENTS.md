@@ -10,16 +10,6 @@ Principal Engineer: format and specification design, load testing, observability
 
 No application code. Two JSON Schemas (`schema/opennfr.io/v1/requirementset.schema.json` and `schema/opennfr.io/v1/evaluationreport.schema.json`), documents validated against them in `examples/`, markdown, and a gate in bash using standard CLI tools (`jv`, `yq`, `jq`, `awk`). A Go reference implementation is anticipated but not started; constructs are already screened for whether they decode without a custom unmarshaler.
 
-## Commands
-
-```bash
-# hooks         scripts/install-hooks.sh once per clone (brew install lefthook shfmt); the hook runs lefthook.yml, CI checks the same
-# release-check bash scripts/verify.sh
-# test          rc=0; for t in scripts/*_test.sh .githooks/*_test.sh; do bash "$t" || rc=1; done; [ "$rc" = 0 ]
-```
-
-A change is done when the tests above pass and the jobs of `lefthook.yml`, the formatters and linters, find nothing; run them by hand where the hook does not run. The `# release-check` lines are what the release checks besides: run one when the change touches what it checks.
-
 ## Structure
 
 `README.md` and `docs/` -> the format documentation: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `ideas/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
@@ -30,12 +20,12 @@ The schema decides; `README.md` and `docs/` explain it, keeping each field descr
 
 ## Test Model
 
-The test rules are the constitution's Principle III; this is how each layer runs.
+The test rules are the constitution's Principle III; this is what each layer covers.
 
-| Layer | What it covers | Run |
-|---|---|---|
-| gate | the published documents: `scripts/verify.sh` | `bash scripts/verify.sh` |
-| shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` | `bash <suite>_test.sh` |
+| Layer | What it covers |
+|---|---|
+| gate | the published documents, by `scripts/verify.sh` |
+| shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` |
 
 `scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks GFM tables across `README.md` and `docs/`, markdown links (including reference definitions), `ideas/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published.
 
