@@ -38,6 +38,8 @@ downstream consumer breaks on.
 2. Branch from `main`. One concern per pull request — a change to the format and a tidy-up of the
    prose are two.
 3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), and `jq`.
+   When you change a script or a hook, run its suite too: `bash scripts/<name>_test.sh`. Turn the
+   hooks on once per clone: `brew install lefthook shfmt`, then `scripts/install-hooks.sh`.
 4. Open the pull request against `main` and link the issue it closes.
 
 ## Adding an example
