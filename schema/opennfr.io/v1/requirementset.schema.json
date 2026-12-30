@@ -83,6 +83,21 @@
         "requirements"
       ],
       "properties": {
+        "guards": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Run guards: conditions of the whole run that every requirement assumes. Each is stated once over all requests, whatever a requirement selects, so it is neither narrowed nor quantified, and a count or rate in it counts requests. A violated one leaves no requirement assertable. In a report it is listed among the guards of each requirement.",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/predicate"
+              },
+              {
+                "$ref": "#/$defs/countedRequests"
+              }
+            ]
+          }
+        },
         "requirements": {
           "type": "array",
           "minItems": 1,
@@ -92,6 +107,34 @@
         }
       },
       "examples": [
+        {
+          "guards": [
+            {
+              "name": "reached-target-rate",
+              "aggregation": "rate",
+              "op": "gte",
+              "threshold": 1000,
+              "unit": "{request}/s"
+            }
+          ],
+          "requirements": [
+            {
+              "name": "checkout",
+              "selector": {
+                "loadtest.request.name": "POST /checkout"
+              },
+              "criteria": [
+                {
+                  "metric": "loadtest.request.duration",
+                  "aggregation": "p99",
+                  "op": "lte",
+                  "threshold": 500,
+                  "unit": "ms"
+                }
+              ]
+            }
+          ]
+        },
         {
           "requirements": [
             {
@@ -562,7 +605,7 @@
         "guards": {
           "type": "array",
           "minItems": 1,
-          "description": "Preconditions: statements that the run happened in the intended regime at all. Same shape as a criterion, and the difference is what a violation means — a criterion says the system did not hold, a guard says the run did not happen as intended, so a green criterion beside a violated guard is not evidence of anything. Optional, and a requirement without one asserts nothing about the conditions it assumes.",
+          "description": "Preconditions: statements that the run happened in the intended regime at all. Same shape as a criterion, and the difference is what a violation means — a criterion says the system did not hold, a guard says the run did not happen as intended, so a green criterion beside a violated guard is not evidence of anything. These bind the requirement's selector. A condition of the whole run is written once on `spec.guards` instead. Optional, and a requirement under neither asserts nothing about the conditions it assumes.",
           "items": {
             "$ref": "#/$defs/predicate"
           }

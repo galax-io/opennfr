@@ -36,7 +36,8 @@ Gatling's assertion scopes are `Global`, `ForAll`, and `Details(parts)` where `p
 ### Preconditions and binding behavior
 
 - **Name collision on `details(...)`:** `LogFileData.findPathByParts` performs a `collectFirst` over a `mutable.HashMap` containing both request paths and group paths. A rendered `details(...)` path must not simultaneously match both a recorded request path and a recorded group path; otherwise, which one matches depends on hash order, and a group match reads `groupCumulatedResponseTimeGeneralStats` instead of request response time. `forAll()` does not call `findPathByParts`.
-- **Guard quantification:** A requirement's `selector` binds both `criteria` and `guards`. Under `{loadtest.request.name: "*"}`, guards render as `forAll()` assertions per observed request position (and yield zero checks on an empty run). Whole-run guards require a `{}` requirement (which currently must also carry at least one criterion; tracked in [opennfr#61](https://github.com/galax-io/opennfr/issues/61)).
+- **Guard quantification:** A requirement's `selector` binds both `criteria` and `guards`. Under `{loadtest.request.name: "*"}`, guards render as `forAll()` assertions per observed request position (and yield zero checks on an empty run). A [run guard](requirement-set.md#run-guards) (`spec.guards`) renders once as a `global` assertion, whatever the requirements select. A violated assertion fails the Gatling run; Gatling does not mark the other assertions as not assertable.
+- **Renderer support of run guards:** `gatling-picatinny` 1.31.0 does not read `spec.guards` (checked `2026-12-30`). It ignores the key without an error, so the run passes with the condition unchecked. With that release, write the condition under a requirement whose `selector` is `{}`, which renders as `global`.
 
 ## Metrics
 

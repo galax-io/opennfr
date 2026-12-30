@@ -101,6 +101,7 @@ The schema validates field shapes and local `outcome`/`reason` combinations; `ba
 4. **Not-assertable guard rule:** when any guard is `not-assertable` and no guard failed, no criterion or `paths[]` entry may carry `outcome: pass`. The `requirementResult.outcome` rolls up to `fail` if any criterion is `fail`, otherwise `not-assertable`.
 5. **Passing or absent guards:** when all guards are `pass` (or `guards` is omitted), `requirementResult.outcome` equals the roll-up of `[criteria[].outcome]`.
 6. **Document roll-up:** `spec.outcome` equals the roll-up of `[spec.requirements[].outcome]`.
+7. **Run guards:** every [run guard](requirement-set.md#run-guards) of the source `RequirementSet` is listed in the `guards` of each requirement, with the same result everywhere. A violated one therefore takes every requirement down by rule 3. `bash scripts/verify.sh` checks this where the source set is in `examples/`.
 
 ## `requirementResult`
 

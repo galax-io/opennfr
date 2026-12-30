@@ -63,6 +63,8 @@ Copy `op`, `threshold`, and `unit` from the source predicate, and set `predicate
 
 ## Apply guard propagation and roll up outcomes
 
+List every run guard of the source set (`spec.guards`) in the `guards` of each requirement, with the same result everywhere, then apply these steps:
+
 1. **If any guard in a requirement has `outcome: fail`:** mark every criterion (and every `paths[]` entry) and the requirement itself with `outcome: not-assertable` and `reason: guard-violated`. Do not report `pass` even if `actualValue` looks healthy.
 2. **If a guard is `not-assertable` (and none failed):** do not mark any criterion or `paths[]` entry as `pass`; roll the requirement up to `fail` if any criterion failed, otherwise `not-assertable`.
 3. **Otherwise:** roll up `paths[]` -> `predicateResult.outcome` -> `requirementResult.outcome` -> `spec.outcome` using precedence `fail > not-assertable > pass`.

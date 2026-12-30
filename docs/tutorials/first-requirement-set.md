@@ -220,9 +220,9 @@ The captured validation sections for our file look like this:
   ok    YAML->JSON selftest (1 clean + 10 forbidden cases) and 6 example(s) passed
 
 == Semantic checker self-tests
-  ok    identity selftest: 6 probes hold
+  ok    identity selftest: 11 probes hold
   ok    report selftest: 21 probes hold
-  ok    cross-doc selftest: 2 probes hold
+  ok    cross-doc selftest: 9 probes hold
   ok    rollup_outcomes rejects empty and unknown outcomes
 
 == Examples validate against the schemas
@@ -230,7 +230,7 @@ schema schema/opennfr.io/v1/requirementset.schema.json: ok
 instance examples/checkout-tutorial.yaml: ok
   ok    examples/checkout-tutorial.yaml [RequirementSet]
 ...
-  ok    identity: 7 lists read; report: 1 document(s) read
+  ok    identity: 8 lists read; report: 1 document(s) read
 ```
 
 If `bash scripts/verify.sh` fails on the later GFM table check with an `awk` regex panic, check that your `awk` binary supports `{m,n}` intervals (for example GNU `awk` or BSD `awk` rather than `mawk`).
