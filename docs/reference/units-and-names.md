@@ -13,7 +13,7 @@
 
 Data units use binary prefixes only (`KiBy`, `MiBy`, `GiBy`). Decimal prefixes (`kB`, `MB`) are absent from the enumeration.
 
-The schema does not validate compatibility between `unit` and `aggregation` or `metric`. Target capability descriptions (such as [Gatling](gatling.md#units)) specify which units each target statistic accepts.
+Where a predicate carries no `metric`, its shape fixes the unit and the schema checks it: see the [composition rules](requirement-set.md#predicate-composition-rules). It does not validate the unit of a `metric`. Target capability descriptions (such as [Gatling](gatling.md#units)) specify which units each target statistic accepts.
 
 ## Canonical metrics
 

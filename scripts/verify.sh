@@ -617,7 +617,67 @@ req_reject "metric and bad together" '.spec.requirements[0].criteria[0] += {bad:
 req_reject "bad and good together" '.spec.requirements[0].criteria[0] |= (del(.metric) + {bad: {"error.type": "*"}, good: {"error.type": "*"}, aggregation: "rate", unit: "%"})'
 req_reject "percentile over fraction" '.spec.requirements[0].criteria[0] |= (del(.metric) + {bad: {"error.type": "*"}, aggregation: "p95", unit: "%"})'
 req_reject "spread without metric" 'del(.spec.requirements[0].criteria[0].metric)'
-[ "$req_probes" -ge 24 ] || bad "RequirementSet closure probe floor violated: $req_probes < 24"
+
+req_accepts=0
+req_accept() {
+  req_accepts=$((req_accepts + 1))
+  expect_accept "$tmp/req_base.json" "$REQ_SCHEMA" "$1" "$2"
+}
+jq_shape='def of($sel; $c): .spec.requirements[0] = {name: "r", selector: $sel, criteria: [$c + {op: "lte", threshold: 1}]};
+def group: {"loadtest.group.name": ["Checkout"]};
+def quantified: group + {"loadtest.request.name": "*"};
+def errors: {"error.type": "*"};
+'
+shape_reject() { req_reject "$1" "$jq_shape $2"; }
+shape_accept() { req_accept "$1" "$jq_shape $2"; }
+
+shape_reject "bad share in ms" 'of({}; {bad: errors, aggregation: "rate", unit: "ms"})'
+shape_reject "good share in {request}/s" 'of({}; {good: errors, aggregation: "rate", unit: "{request}/s"})'
+shape_reject "bad count in %" 'of({}; {bad: errors, aggregation: "count", unit: "%"})'
+shape_reject "request rate in By" 'of({}; {aggregation: "rate", unit: "By"})'
+shape_reject "request rate in {vu}" 'of({}; {aggregation: "rate", unit: "{vu}"})'
+shape_reject "request count in {iteration}" 'of({}; {aggregation: "count", unit: "{iteration}"})'
+shape_reject "request rate in {iteration}/s" 'of({}; {aggregation: "rate", unit: "{iteration}/s"})'
+shape_reject "quantified request count in {iteration}" 'of(quantified; {aggregation: "count", unit: "{iteration}"})'
+shape_reject "traversal count in {request}" 'of(group; {aggregation: "count", unit: "{request}"})'
+shape_reject "traversal rate in {request}/s" 'of(group; {aggregation: "rate", unit: "{request}/s"})'
+shape_reject "traversal bad count in %" 'of(group; {bad: errors, aggregation: "count", unit: "%"})'
+shape_reject "traversal good count in {request}/s" 'of(group; {good: errors, aggregation: "count", unit: "{request}/s"})'
+shape_reject "guard rate in ms" '.spec.requirements[0].guards[0].unit = "ms"'
+shape_reject "traversal guard in {request}/s" '.spec.requirements[0].selector = group | .spec.requirements[0].guards[0].unit = "{request}/s"'
+
+shape_accept "bad share in 1" 'of({}; {bad: errors, aggregation: "rate", unit: "1"})'
+shape_accept "good share in %" 'of({}; {good: errors, aggregation: "rate", unit: "%"})'
+shape_accept "bad count in {request}" 'of({}; {bad: errors, aggregation: "count", unit: "{request}"})'
+shape_accept "request count in {request}" 'of({}; {aggregation: "count", unit: "{request}"})'
+shape_accept "request rate in {request}/s" 'of({}; {aggregation: "rate", unit: "{request}/s"})'
+shape_accept "quantified request count in {request}" 'of(quantified; {aggregation: "count", unit: "{request}"})'
+shape_accept "traversal count in {iteration}" 'of(group; {aggregation: "count", unit: "{iteration}"})'
+shape_accept "traversal rate in {iteration}/s" 'of(group; {aggregation: "rate", unit: "{iteration}/s"})'
+shape_accept "traversal bad count in {iteration}" 'of(group; {bad: errors, aggregation: "count", unit: "{iteration}"})'
+shape_accept "traversal bad count in {request}" 'of(group; {bad: errors, aggregation: "count", unit: "{request}"})'
+shape_accept "traversal guard in {iteration}/s" '.spec.requirements[0].selector = group | .spec.requirements[0].guards[0].unit = "{iteration}/s"'
+shape_accept "traversal bad share in %" 'of(group; {bad: errors, aggregation: "rate", unit: "%"})'
+shape_accept "metric count in any unit" 'of({}; {metric: "m", aggregation: "count", unit: "1"})'
+shape_accept "metric rate in any unit" 'of({}; {metric: "m", aggregation: "rate", unit: "1"})'
+shape_accept "traversal metric count in any unit" 'of(group; {metric: "m", aggregation: "count", unit: "1"})'
+shape_accept "traversal metric rate in any unit" 'of(group; {metric: "m", aggregation: "rate", unit: "1"})'
+shape_accept "traversal good share in %" 'of(group; {good: errors, aggregation: "rate", unit: "%"})'
+shape_accept "traversal good count in {request}" 'of(group; {good: errors, aggregation: "count", unit: "{request}"})'
+
+shape_reject "bad naming a request" 'of({}; {bad: {"loadtest.request.name": "a"}, aggregation: "rate", unit: "%"})'
+shape_reject "bad naming every request" 'of({}; {bad: {"loadtest.request.name": "*"}, aggregation: "rate", unit: "%"})'
+shape_reject "bad naming a group" 'of({}; {bad: {"loadtest.group.name": ["Checkout"]}, aggregation: "rate", unit: "%"})'
+shape_reject "good naming a request" 'of({}; {good: {"loadtest.request.name": "a"}, aggregation: "rate", unit: "%"})'
+shape_reject "good naming a group" 'of({}; {good: {"loadtest.group.name": ["Checkout"]}, aggregation: "rate", unit: "%"})'
+shape_accept "bad narrowing by an attribute" 'of({}; {bad: {"http.route": "/a"}, aggregation: "rate", unit: "%"})'
+
+shape_reject "bad with a null value" 'of({}; {bad: {"error.type": null}, aggregation: "rate", unit: "%"})'
+shape_reject "good with a list value" 'of({}; {good: {"error.type": ["a"]}, aggregation: "rate", unit: "%"})'
+shape_reject "bad that is not a map" 'of({}; {bad: "error.type", aggregation: "rate", unit: "%"})'
+shape_reject "good that is not a map" 'of({}; {good: true, aggregation: "rate", unit: "%"})'
+[ "$req_probes" -ge 47 ] || bad "RequirementSet closure probe floor violated: $req_probes < 47"
+[ "$req_accepts" -ge 19 ] || bad "RequirementSet accept probe floor violated: $req_accepts < 19"
 
 # Confirm jv reports the documented message for p95 over a fraction.
 if ! jq '.spec.requirements[0].criteria[0] |= (del(.metric) + {bad: {"error.type": "*"}, aggregation: "p95", unit: "%"})' "$tmp/req_base.json" >"$tmp/p95.json" 2>"$tmp/jq.err"; then
@@ -983,6 +1043,171 @@ while IFS= read -r -d '' f; do
 done <"$tmp/all_files.z"
 [ "$scanned_links" -gt 0 ] || bad "no markdown links scanned"
 section_ok "ideas/ is markdown-only, ideas balanced, and $scanned_links links checked (none into ideas/)"
+
+# ---------------------------------------------------------------------------
+section "Selector examples match the selector rule"
+REFERENCE="docs/reference/requirement-set.md"
+RULE_PHRASE="empty hierarchy"
+
+JQ_SELECTOR='
+def traversal_selector: has("loadtest.group.name") and (has("loadtest.request.name") | not);
+def names_request: has("loadtest.request.name") and .["loadtest.request.name"] != "*";
+def quantified: [.[] | if type == "array" then .[] else . end] | any(. == "*");
+def value_matches($want): . != null and ($want == "*" or . == $want);
+def hierarchy_matches($want):
+  . as $have
+  | $have != null and ($have | length) == ($want | length)
+    and ([range($want | length)] | all($want[.] == "*" or $want[.] == $have[.]));
+def matches($selector):
+  . as $attributes
+  | ($selector | to_entries | all(
+      .key as $key | .value as $want | $attributes[$key]
+      | if $key == "loadtest.group.name" then hierarchy_matches($want) else value_matches($want) end))
+    and (($selector | names_request and (has("loadtest.group.name") | not) | not)
+         or ($attributes | has("loadtest.group.name") | not));
+def selected($selector):
+  map(select(.record == (if $selector | traversal_selector then "traversal" else "request" end)
+             and (.attributes | matches($selector))));
+def evaluate($selector; $numerator):
+  selected($selector) as $chosen
+  | {picks: ([$chosen[] | select($numerator == null or (.attributes | matches($numerator))) | .id]
+             | if length == 0 then "none" else join(" ") end),
+     statements: (if $selector | quantified
+                  then [$chosen[] | [.attributes["loadtest.group.name"], .attributes["loadtest.request.name"]]] | unique | length
+                  else 1 end)};
+'
+
+# Prints the data rows of the GFM table under a marker line, its cells separated by \037.
+table_rows() { # file, marker
+  awk -v marker="$2" '
+    $0 == marker { found = 1; next }
+    found && /^[ \t]*$/ {
+      if (rows > 0) exit
+      next
+    }
+    found {
+      if (++rows > 2) {
+        line = $0
+        sub(/^[ \t]*\|/, "", line)
+        sub(/\|[ \t]*$/, "", line)
+        gsub(/`/, "", line)
+        gsub(/[ \t]*\|[ \t]*/, "\037", line)
+        sub(/^[ \t]+/, "", line)
+        sub(/[ \t]+$/, "", line)
+        print line
+      }
+    }
+  ' "$1"
+}
+
+flow_json() { # yaml
+  printf '%s\n' "$1" | yq -o=json -I=0 2>/dev/null
+}
+
+example_doc() { # selector_json, criterion_json
+  jq -n --argjson selector "$1" --argjson criterion "$2" \
+    '{apiVersion: "opennfr.io/v1", kind: "RequirementSet", metadata: {name: "probe"},
+      spec: {requirements: [{name: "r", selector: $selector, criteria: [$criterion]}]}}' >"$tmp/example.json"
+}
+
+sel_fail_before="$fail"
+plain_criterion='{"metric":"m","aggregation":"max","op":"lte","threshold":1,"unit":"ms"}'
+for marker in '<!-- selector-run -->' '<!-- selector-examples -->'; do
+  if [ ! -f "$REFERENCE" ] || [ -z "$(table_rows "$REFERENCE" "$marker")" ]; then
+    bad "selector examples: $REFERENCE has no table marked $marker"
+  fi
+done
+
+run_json='[]'
+run_rows=0
+if [ -f "$REFERENCE" ]; then
+  while IFS=$'\037' read -r id record attributes; do
+    if [ -z "$id" ]; then
+      bad "selector run: a record has no id"
+      continue
+    fi
+    case "$record" in
+      request | traversal) ;;
+      *) bad "selector run record $id: unknown kind '$record'" ;;
+    esac
+    if ! attributes_json="$(flow_json "$attributes")" ||
+      ! next="$(jq -c --arg id "$id" --arg record "$record" --argjson attributes "$attributes_json" \
+        'if any(.[]; .id == $id) then error("duplicate id") else . + [{id: $id, record: $record, attributes: $attributes}] end' <<<"$run_json" 2>"$tmp/jq.err")"; then
+      bad "selector run record $id: unreadable or repeated"
+      continue
+    fi
+    run_json="$next"
+    run_rows=$((run_rows + 1))
+  done < <(table_rows "$REFERENCE" '<!-- selector-run -->')
+fi
+
+example_rows=0
+if [ -f "$REFERENCE" ]; then
+  while IFS=$'\037' read -r selector numerator picks statements; do
+    label="selector example $selector${numerator:+ with $numerator}"
+    if [ -z "$selector" ]; then
+      bad "selector examples: a row has no selector"
+      continue
+    fi
+    example_rows=$((example_rows + 1))
+    if ! selector_json="$(flow_json "$selector")"; then
+      bad "$label: unreadable selector"
+      continue
+    fi
+    numerator_json='null'
+    criterion="$plain_criterion"
+    if [ -n "$numerator" ]; then
+      if ! wrapped="$(flow_json "$numerator")" ||
+        ! numerator_json="$(jq -c 'if length == 1 and (has("bad") or has("good")) then .[] else error("not a numerator") end' <<<"$wrapped" 2>"$tmp/jq.err")"; then
+        bad "$label: unreadable numerator"
+        continue
+      fi
+      criterion="$(jq -c '. + {aggregation: "rate", op: "lte", threshold: 1, unit: "%"}' <<<"$wrapped")"
+    fi
+    if [ "$picks" = "rejected" ]; then
+      if [ "$numerator_json" = "null" ] || [ -n "$statements" ]; then
+        bad "$label: a rejected row names a numerator and no statements"
+        continue
+      fi
+      example_doc "$selector_json" "$plain_criterion"
+      jv -q "$REQ_SCHEMA" "$tmp/example.json" >/dev/null 2>&1 || bad "$label: the schema rejects the selector itself"
+      example_doc "$selector_json" "$criterion"
+      if jv -q "$REQ_SCHEMA" "$tmp/example.json" >/dev/null 2>&1; then
+        bad "$label: marked rejected, and the schema accepts it"
+      fi
+      continue
+    fi
+    example_doc "$selector_json" "$criterion"
+    jv -q "$REQ_SCHEMA" "$tmp/example.json" >/dev/null 2>&1 || bad "$label: the schema rejects it"
+    if ! got="$(jq -r --argjson selector "$selector_json" --argjson numerator "$numerator_json" \
+      "$JQ_SELECTOR"' evaluate($selector; $numerator) | "\(.picks) and \(.statements) statements"' <<<"$run_json" 2>"$tmp/jq.err")"; then
+      bad "$label: jq failed: $(cat "$tmp/jq.err")"
+      continue
+    fi
+    [ "$got" = "$picks and $statements statements" ] ||
+      bad "$label: the table says picks $picks and $statements statements, the rule gives picks $got"
+  done < <(table_rows "$REFERENCE" '<!-- selector-examples -->')
+fi
+[ "$run_rows" -ge 9 ] || bad "selector run floor violated: $run_rows < 9"
+[ "$example_rows" -ge 16 ] || bad "selector example floor violated: $example_rows < 16"
+
+if [ ! -f "$REFERENCE" ] || ! tr -s '[:space:]' ' ' <"$REFERENCE" | grep -qi "$RULE_PHRASE"; then
+  bad "selector rule: $REFERENCE does not state the $RULE_PHRASE rule"
+fi
+while IFS= read -r -d '' f; do
+  case "$f" in
+    "$REFERENCE" | specs/* | ideas/* | .specify/* | .claude/* | .agents/*) continue ;;
+    *.md | *.json | *.yaml) ;;
+    *) continue ;;
+  esac
+  [ -f "$f" ] || continue
+  if tr -s '[:space:]' ' ' <"$f" | grep -qi "$RULE_PHRASE"; then
+    bad "selector rule restated in $f: the canonical text is $REFERENCE"
+  fi
+done <"$tmp/all_files.z"
+if [ "$fail" -eq "$sel_fail_before" ]; then
+  ok "selector examples: $example_rows rows agree with the rule over $run_rows run records"
+fi
 
 # ---------------------------------------------------------------------------
 section "Docs are English"

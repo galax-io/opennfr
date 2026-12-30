@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# verify_test.sh — hermetic tests for scripts/verify.sh (ideas/ isolation and docs/ GFM tables).
+# verify_test.sh — hermetic tests for scripts/verify.sh (ideas/ isolation, docs/ GFM tables and
+# the selector examples).
 #
 # Each case copies the repository into a fresh temporary git repository and runs
 # `bash scripts/verify.sh` against it. Needs jv, mikefarah/yq v4, jq, awk, git.
@@ -40,12 +41,17 @@ run_verify() {
   (cd "$1" && bash scripts/verify.sh 2>&1)
 }
 
-# Leaves the published documents with exactly the given number of GFM tables, wherever the
-# documentation keeps its own: every table row goes, every file stays, so no link breaks.
+# Leaves the published documents with the given number of GFM tables, plus the two the selector
+# examples are read from: every other table row goes, every file stays, so no link breaks.
 set_tables() { # repo_dir, tables in README.md, tables in docs/tables.md
   local d="$1" f i
   while IFS= read -r -d '' f; do
-    awk '!/^[ \t]*\|/' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+    awk '
+      /^<!-- selector-(run|examples) -->$/ { keep = 1; seen = 0; print; next }
+      /^[ \t]*\|/ { if (keep) { seen = 1; print }; next }
+      keep && seen { keep = 0 }
+      { print }
+    ' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
   done < <(find "$d/README.md" "$d/docs" -name '*.md' -print0)
   for ((i = 0; i < $2; i++)); do
     printf '\n| a | b |\n|---|---|\n| 1 | 2 |\n' >>"$d/README.md"
@@ -132,7 +138,7 @@ fi
 
 # T9: the tables of README.md and docs/ count together, and 15 of them are enough
 d="$(new_copy tables-enough)"
-set_tables "$d" 1 14
+set_tables "$d" 1 12
 out="$(run_verify "$d")"
 rc=$?
 check "T9 15 GFM tables across README.md and docs/ pass" "$([ "$rc" -eq 0 ] && grep -q 'GFM tables: 15 well-formed' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
@@ -147,7 +153,7 @@ check "T10 malformed GFM table in docs/reference.md fails" "$([ "$rc" -ne 0 ] &&
 
 # T11: one table fewer across README.md and docs/ fails
 d="$(new_copy tables-floor)"
-set_tables "$d" 1 13
+set_tables "$d" 1 11
 out="$(run_verify "$d")"
 rc=$?
 check "T11 14 GFM tables across README.md and docs/ fail" "$([ "$rc" -ne 0 ] && grep -q 'scanned 14 GFM tables.*expected >= 15' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
@@ -167,6 +173,85 @@ printf '# Docs\n\n\320\277\321\200\320\270\320\262\320\265\321\202\n' >"$d/docs/
 out="$(run_verify "$d")"
 rc=$?
 check "T13 non-English text in docs/index.md fails" "$([ "$rc" -ne 0 ] && grep -q 'non-English text in docs/index.md' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+reference=docs/reference/requirement-set.md
+
+# Replaces exactly one whole line, and fails when the line is not there once.
+swap_line() { # file, line, replacement
+  awk -v from="$2" -v to="$3" '$0 == from { print to; n++; next } { print } END { exit n != 1 }' "$1" >"$1.tmp" && mv "$1.tmp" "$1"
+}
+
+broken_example() { # case name, line, replacement, expected message
+  local d out rc
+  d="$(new_copy "example-${1%% *}")"
+  if ! swap_line "$d/$reference" "$2" "$3"; then
+    bad "$1" "the line to change is not in $reference once: $2"
+    return
+  fi
+  out="$(run_verify "$d")"
+  rc=$?
+  check "$1" "$([ "$rc" -ne 0 ] && grep -qF -- "$4" <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+}
+
+# T14: the gate reads the selector examples
+d="$(new_copy examples-read)"
+out="$(run_verify "$d")"
+rc=$?
+check "T14 the selector examples are read and agree" "$([ "$rc" -eq 0 ] && grep -qE 'selector examples: [0-9]+ rows agree with the rule' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+broken_example "T15 a wrong pick fails" \
+  '| `{loadtest.request.name: POST /checkout}` | | `r1` | 1 |' \
+  '| `{loadtest.request.name: POST /checkout}` | | `r1 r2` | 1 |' \
+  'the rule gives picks r1 and 1 statements'
+
+broken_example "T16 a wrong number of statements fails" \
+  '| `{loadtest.request.name: "*"}` | | `r1 r2 r3 r4 r5 r6` | 5 |' \
+  '| `{loadtest.request.name: "*"}` | | `r1 r2 r3 r4 r5 r6` | 4 |' \
+  'the rule gives picks r1 r2 r3 r4 r5 r6 and 5 statements'
+
+broken_example "T17 a missing examples table fails" \
+  '<!-- selector-examples -->' \
+  '<!-- selector-examples-gone -->' \
+  'no table marked <!-- selector-examples -->'
+
+broken_example "T18 a rejected row the schema accepts fails" \
+  '| `{}` | `bad: {loadtest.group.name: [Checkout]}` | `rejected` | |' \
+  '| `{}` | `bad: {error.type: "*"}` | `rejected` | |' \
+  'marked rejected, and the schema accepts it'
+
+broken_example "T19 a request named without its group does not pick the grouped one" \
+  '| `{loadtest.request.name: GET /test/id}` | | `none` | 1 |' \
+  '| `{loadtest.request.name: GET /test/id}` | | `r3` | 1 |' \
+  'the rule gives picks none and 1 statements'
+
+# T20: the selector rule is written in one place
+d="$(new_copy rule-restated)"
+printf '\nAn absent group means the empty hierarchy.\n' >>"$d/GLOSSARY.md"
+out="$(run_verify "$d")"
+rc=$?
+check "T20 the selector rule restated in GLOSSARY.md fails" "$([ "$rc" -ne 0 ] && grep -q 'selector rule restated in GLOSSARY.md' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+broken_example "T21 a row without a selector fails instead of being skipped" \
+  '| `{}` | | `r1 r2 r3 r4 r5 r6` | 1 |' \
+  '| | | `r1 r2 r3 r4 r5 r6` | 1 |' \
+  'a row has no selector'
+
+# T22: the rule restated across a wrapped and indented line is still found
+d="$(new_copy rule-restated-wrapped)"
+printf '\n- An absent group means the empty\n    hierarchy.\n' >>"$d/GLOSSARY.md"
+out="$(run_verify "$d")"
+rc=$?
+check "T22 the selector rule restated across two lines fails" "$([ "$rc" -ne 0 ] && grep -q 'selector rule restated in GLOSSARY.md' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+broken_example "T23 a rejected row that states a number of statements fails" \
+  '| `{}` | `bad: {loadtest.group.name: [Checkout]}` | `rejected` | |' \
+  '| `{}` | `bad: {loadtest.group.name: [Checkout]}` | `rejected` | 1 |' \
+  'a rejected row names a numerator and no statements'
+
+broken_example "T24 an indented row is read, not the end of the table" \
+  '| `{loadtest.request.name: "*"}` | `bad: {error.type: "*"}` | `r2 r5` | 5 |' \
+  ' | `{loadtest.request.name: "*"}` | `bad: {error.type: "*"}` | `r2 r5` | 4 |' \
+  'the rule gives picks r2 r5 and 5 statements'
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

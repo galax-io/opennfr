@@ -64,7 +64,7 @@ Write all predicates for that selection under `criteria`.
   - Use `metric: loadtest.group.cumulated_duration` for the sum of enclosed operation durations excluding pauses and timers.
   - Check [Gatling](../reference/gatling.md#metrics) or [JMeter](../reference/jmeter.md) before relying on native tool rendering for group metrics.
 
-- **Error share or error count:** use `bad: {error.type: "*"}` with `aggregation: rate` (in `%` or `1`) or `aggregation: count` (in `{request}`):
+- **Error share or error count:** use `bad: {error.type: "*"}` with `aggregation: rate` (in `%` or `1`) or `aggregation: count` (in `{request}`; for group traversals see the [units by shape](../reference/requirement-set.md#predicate-composition-rules)):
 
   ```yaml
   - bad: {error.type: "*"}
