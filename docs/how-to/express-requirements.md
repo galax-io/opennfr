@@ -99,25 +99,23 @@ See [the `RequirementSet` reference](../reference/requirement-set.md#predicate) 
 
 ## Guard against an under-delivered test run
 
-If your latency or error criteria assume the generator reached a minimum load, add `guards` on a whole-run (`selector: {}`) requirement:
+If your latency or error criteria assume the generator reached a minimum load, write that condition once in `spec.guards`, beside the requirements:
 
 ```yaml
-- name: whole-run
-  selector: {}
+spec:
   guards:
     - displayName: Reached the target rate
       aggregation: rate
       op: gte
       threshold: 200
       unit: "{request}/s"
-  criteria:
-    - metric: loadtest.request.duration
-      aggregation: p99
-      op: lte
-      threshold: 1000
-      unit: ms
+  requirements:
+    - name: checkout
+      selector: {loadtest.request.name: POST /checkout}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p99, op: lte, threshold: 500, unit: ms}
 ```
 
-Avoid placing a run-level guard under a quantified `{loadtest.request.name: "*"}` selector: the guard would apply per observed request position and pass vacuously when zero requests are recorded. See [About OpenNFR's design decisions](../explanation/design-decisions.md#guards-vs-criteria-and-the-three-outcome-model) for background on guards.
+Every requirement of the document assumes it. It is stated over all requests of the run, so a count or rate in it counts requests. Check that your renderer reads `spec.guards`: `gatling-picatinny` 1.31.0 [ignores it without an error](../reference/gatling.md#preconditions-and-binding-behavior) (checked `2026-12-30`). Use `guards` under one requirement for a condition about the requests that requirement selects. Under a quantified `{loadtest.request.name: "*"}` selector such a guard applies per observed request position and passes vacuously when no request is recorded. See [About OpenNFR's design decisions](../explanation/design-decisions.md#guards-vs-criteria-and-the-three-outcome-model) for background on guards.
 
 For complete validated examples, inspect [`examples/one-request-is-fast.yaml`](../../examples/one-request-is-fast.yaml), [`examples/fast-and-reliable.yaml`](../../examples/fast-and-reliable.yaml), [`examples/every-request-is-fast.yaml`](../../examples/every-request-is-fast.yaml), and [`examples/the-run-held-up.yaml`](../../examples/the-run-held-up.yaml), then [validate your document](validate-documents.md).

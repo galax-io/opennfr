@@ -30,6 +30,31 @@ For authoring steps, see [How to express latency, error-rate, and load-guard req
 | Field | Required | Type | Constraint |
 |---|---|---|---|
 | `requirements` | **yes** | array of [`requirement`](#requirement) | `minItems: 1` |
+| `guards` | no | array of [`predicate`](#predicate) | `minItems: 1` if present; see [run guards](#run-guards) |
+
+### Run guards
+
+`spec.guards` holds conditions of the whole run that every requirement assumes, such as the load the run had to reach:
+
+```yaml
+spec:
+  guards:
+    - name: reached-target-rate
+      aggregation: rate
+      op: gte
+      threshold: 1000
+      unit: "{request}/s"
+  requirements:
+    - name: checkout
+      selector: {loadtest.request.name: POST /checkout}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p99, op: lte, threshold: 500, unit: ms}
+```
+
+- A run guard is stated once, over all requests of the run, whatever a requirement selects. It is neither narrowed nor quantified, and its units are those of a predicate over requests.
+- It is a guard of every requirement: when it is violated, no requirement is assertable. In an [`EvaluationReport`](evaluation-report.md) it is listed among the `guards` of each requirement, with one and the same result.
+- A condition that only some requirements assume goes under those requirements, or those requirements go into another document.
+- A reader written for an earlier release may ignore the key without an error. Check that it reads run guards before relying on one ([Gatling](gatling.md#preconditions-and-binding-behavior)).
 
 ## `requirement`
 
@@ -47,6 +72,8 @@ For authoring steps, see [How to express latency, error-rate, and load-guard req
 
 - A violated **criterion** indicates that the system under test did not meet the requirement.
 - A violated **guard** indicates that the test run did not happen in the intended load regime, so criteria under that requirement cannot establish that the system passed.
+
+A guard under a requirement binds that requirement's `selector`. A condition of the whole run is a [run guard](#run-guards).
 
 ## `selector`
 
@@ -117,7 +144,7 @@ The first table is what a run recorded. The second says what each selector picks
 
 ## `predicate`
 
-Used in both `requirement.criteria[]` and `requirement.guards[]`.
+Used in `requirement.criteria[]`, `requirement.guards[]` and `spec.guards[]`.
 
 | Key | Required | Type | Constraint |
 |---|---|---|---|
@@ -169,7 +196,7 @@ One iteration is one traversal of the selected group. A count of a fraction of t
 
 ### Predicate identity (`predicateId`)
 
-A predicate's identity is `name` if set, otherwise `aggregation`. Within a single requirement, predicate identities must be unique **within `criteria`** and **within `guards`** independently. A guard and a criterion in the same requirement may share an identity (for example, both having an unnamed `rate` predicate). JSON Schema cannot express this fallback uniqueness rule; `bash scripts/verify.sh` enforces it.
+A predicate's identity is `name` if set, otherwise `aggregation`. Within a single requirement, predicate identities must be unique **within `criteria`** and **within `guards`** independently. A guard and a criterion in the same requirement may share an identity (for example, both having an unnamed `rate` predicate). Run guards must be unique within `spec.guards`, and no guard of a requirement may take the identity of a run guard, because a report lists both in one list. JSON Schema cannot express this fallback uniqueness rule; `bash scripts/verify.sh` enforces it.
 
 ## `displayName`
 
@@ -201,5 +228,5 @@ A predicate's identity is `name` if set, otherwise `aggregation`. Within a singl
 - A numerator that disagrees with the requirement's selector on an attribute, which is empty by construction.
 - Whether a `metric` or `selector` attribute name exists in OpenTelemetry or in any target.
 - Whether a numeric `threshold` is domain-sensible (for example, negative values validate).
-- Uniqueness of predicate identities (`name // aggregation`) within `criteria` or `guards` (enforced by `bash scripts/verify.sh`).
+- Uniqueness of predicate identities (`name // aggregation`) within `criteria` or `guards`, and between `guards` and `spec.guards` (enforced by `bash scripts/verify.sh`).
 - Runtime execution or target reachability.

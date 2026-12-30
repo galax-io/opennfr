@@ -253,5 +253,119 @@ broken_example "T24 an indented row is read, not the end of the table" \
   ' | `{loadtest.request.name: "*"}` | `bad: {error.type: "*"}` | `r2 r5` | 4 |' \
   'the rule gives picks r2 r5 and 5 statements'
 
+# Adds a RequirementSet with one run guard, and a report of it whose requirement lists the given guards.
+add_run_guard_pair() { # repo_dir, requirement guard name, report guards (YAML flow list)
+  cat >"$1/examples/probe-set.yaml" <<YAML
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata:
+  name: probe-set
+spec:
+  guards:
+    - {aggregation: rate, op: gte, threshold: 10, unit: "{request}/s"}
+  requirements:
+    - name: checkout
+      selector: {loadtest.request.name: POST /checkout}
+      guards:
+        - {name: $2, aggregation: count, op: gte, threshold: 1, unit: "{request}"}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p99, op: lte, threshold: 500, unit: ms}
+YAML
+  cat >"$1/examples/probe-report.yaml" <<YAML
+apiVersion: opennfr.io/v1
+kind: EvaluationReport
+metadata:
+  name: probe-report
+spec:
+  requirementSet:
+    name: probe-set
+  evaluator:
+    name: example-evaluator
+    version: "1.0.0"
+  outcome: pass
+  requirements:
+    - name: checkout
+      outcome: pass
+      guards: $3
+      criteria:
+        - {predicateId: p99, op: lte, threshold: 500, unit: ms, actualValue: 100, outcome: pass}
+YAML
+}
+own_guard='{predicateId: enough, op: gte, threshold: 1, unit: "{request}", actualValue: 9, outcome: pass}'
+run_guard='{predicateId: rate, op: gte, threshold: 10, unit: "{request}/s", actualValue: 12, outcome: pass}'
+
+# T25: a requirement guard may not take the identity of a run guard
+d="$(new_copy run-guard-collision)"
+add_run_guard_pair "$d" rate "[$run_guard]"
+out="$(run_verify "$d")"
+rc=$?
+check "T25 a guard taking a run guard's identity fails" "$([ "$rc" -ne 0 ] && grep -q 'probe-set.yaml:.*checkout/guards: "rate" is taken by a run guard' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T26: a report must list the run guard on each requirement
+d="$(new_copy run-guard-missing)"
+add_run_guard_pair "$d" enough "[$own_guard]"
+out="$(run_verify "$d")"
+rc=$?
+check "T26 a report without the run guard fails" "$([ "$rc" -ne 0 ] && grep -q 'probe-report.yaml:.*checkout/guards: run guard "rate" is missing' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T27: a set with a run guard and a report that lists it pass
+d="$(new_copy run-guard-listed)"
+add_run_guard_pair "$d" enough "[$run_guard, $own_guard]"
+out="$(run_verify "$d")"
+rc=$?
+check "T27 a report listing the run guard passes" "$rc" "rc=$rc: $out"
+
+# Adds a second requirement to the pair, listing the given run guard result.
+add_second_requirement() { # repo_dir, report run guard
+  cat >>"$1/examples/probe-set.yaml" <<YAML
+    - name: cart
+      selector: {loadtest.request.name: GET /cart}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p99, op: lte, threshold: 500, unit: ms}
+YAML
+  cat >>"$1/examples/probe-report.yaml" <<YAML
+    - name: cart
+      outcome: pass
+      guards: [$2]
+      criteria:
+        - {predicateId: p99, op: lte, threshold: 500, unit: ms, actualValue: 100, outcome: pass}
+YAML
+}
+
+# T28: one run has one result of a run guard
+d="$(new_copy run-guard-two-results)"
+add_run_guard_pair "$d" enough "[$run_guard, $own_guard]"
+add_second_requirement "$d" "${run_guard/actualValue: 12/actualValue: 13}"
+out="$(run_verify "$d")"
+rc=$?
+check "T28 a run guard with two results fails" "$([ "$rc" -ne 0 ] && grep -q 'probe-report.yaml:.*run guard "rate" has more than one result' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T29: a violated run guard takes its requirement down
+d="$(new_copy run-guard-violated)"
+add_run_guard_pair "$d" enough "[{predicateId: rate, op: gte, threshold: 10, unit: \"{request}/s\", actualValue: 2, outcome: fail, reason: threshold-not-met}, $own_guard]"
+sed -i.bak -e 's/^  outcome: pass$/  outcome: not-assertable/' -e 's/^      outcome: pass$/      outcome: not-assertable\n      reason: guard-violated/' -e 's/actualValue: 100, outcome: pass}/actualValue: 100, outcome: not-assertable, reason: guard-violated}/' "$d/examples/probe-report.yaml"
+rm "$d/examples/probe-report.yaml.bak"
+out="$(run_verify "$d")"
+rc=$?
+check "T29 a report of a violated run guard passes" "$rc" "rc=$rc: $out"
+
+# T30: a report must not be checked against whichever of two equally named sets comes last
+d="$(new_copy set-name-twice)"
+add_run_guard_pair "$d" enough "[$run_guard, $own_guard]"
+cp "$d/examples/probe-set.yaml" "$d/examples/probe-set-again.yaml"
+out="$(run_verify "$d")"
+rc=$?
+check "T30 a report of a name two sets carry fails" "$([ "$rc" -ne 0 ] && grep -q 'probe-report.yaml:.*"probe-set" is the name of more than one set' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T31: a run guard with a name goes by the name
+d="$(new_copy run-guard-named)"
+add_run_guard_pair "$d" enough "[${run_guard/predicateId: rate/predicateId: reached}, $own_guard]"
+swap_line "$d/examples/probe-set.yaml" \
+  '    - {aggregation: rate, op: gte, threshold: 10, unit: "{request}/s"}' \
+  '    - {name: reached, aggregation: rate, op: gte, threshold: 10, unit: "{request}/s"}'
+out="$(run_verify "$d")"
+rc=$?
+check "T31 a report listing a named run guard passes" "$rc" "rc=$rc: $out"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

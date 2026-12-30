@@ -15,7 +15,7 @@ Words for constructs the format does not have are in `ideas/`, not here.
 ### RequirementSet
 
 The root document, `kind: RequirementSet`. An envelope — `apiVersion`, `kind`, `metadata` — over
-`spec.requirements`, a non-empty list and the only thing `spec` holds.
+`spec.requirements`, a non-empty list, and optionally `spec.guards`, the run guards.
 
 *Rejected*: `Suite` — carries a testing connotation, and requirements outlive tests. `Policy` —
 pulls towards OPA/Rego. `Profile` — will be wanted later for environments.
@@ -50,6 +50,19 @@ The format defines no fourth `inconclusive` outcome for a violated guard. In pos
 `outcome: not-assertable` with `reason: guard-violated`: green latency measured under an
 invalid load regime is never recorded as `pass`, and the system under test is not blamed for a
 generator or environment shortfall.
+
+A guard is written in one of two places. Under a requirement it binds that requirement's `selector`,
+like its criteria. On `spec` it is a **run guard**: a condition of the whole run that every
+requirement of the document assumes, stated once over all requests whatever a requirement selects,
+so it is neither narrowed nor quantified. It is a guard of each requirement, and a report lists it
+there with one and the same result.
+
+*Rejected*: a `selector` of its own on a guard — the selection is written once per requirement, and a
+condition of the run would be written again in every requirement that assumes it. A requirement
+holding only guards — nothing then says which criteria assumed them, and the requirement would
+report a verdict about nothing. A criterion invented to carry a guard — a statement about the system
+that nobody meant. Run guards under a key of their own in `EvaluationReport` — no evaluator produces
+one, and the guard list of a requirement already says which criteria it took down.
 
 *Rejected*: `precondition` — verbose. `context` / `given` — fail to convey that this is a checkable
 statement rather than metadata. `workload` — reserved, see below. `inconclusive` as its outcome —
@@ -318,7 +331,8 @@ distinguish two statements. *Rejected*: scoping uniqueness to the whole requirem
 one list. A guard and a criterion are statements about different things — whether the run happened,
 and whether the system held — and a report separates them for that reason, so two `rate` predicates
 one on each side are never mistaken for one statement. Inside a single list there is no such
-separation, which is why the rule bites there and only there. The wider scope would force a name on
+separation, which is why the rule bites there and only there. A report lists a run guard among the
+guards of each requirement, so those two places make one list. The wider scope would force a name on
 the guard/criterion pair alone, buying nothing the split has already bought.
 
 ### annotations

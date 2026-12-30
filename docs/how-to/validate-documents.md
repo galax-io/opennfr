@@ -43,6 +43,6 @@ bash scripts/verify.sh
 
 1. YAML-to-JSON invariants on every file in `examples/`.
 2. JSON Schema validation of all `examples/` against `RequirementSet` and `EvaluationReport`.
-3. Predicate identity uniqueness (`name // aggregation`) inside `RequirementSet` documents.
-4. Roll-up, guard propagation, and cross-document `RequirementSet` consistency on `EvaluationReport` documents.
+3. Predicate identity uniqueness (`name // aggregation`) inside `RequirementSet` documents, run guards included.
+4. Roll-up, guard propagation, and cross-document `RequirementSet` consistency (requirement names and run guards) on `EvaluationReport` documents.
 5. Table formatting, markdown links, `ideas/` isolation, and English-only text across documentation.

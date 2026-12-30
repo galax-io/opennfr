@@ -70,15 +70,22 @@ def duplicate_key_errs($section; $label; $list):
 JQ
 
 read -r -d '' JQ_IDENTITY <<'JQ' || true
+def predicate_id: .name // .aggregation // "";
 def doc_identity:
-  (.spec.requirements // [])
-  | reduce .[] as $req ({lists: 0, errs: []};
+  (.spec.guards // null) as $run
+  | (($run // []) | map(predicate_id)) as $run_ids
+  | (.spec.requirements // [])
+  | reduce .[] as $req (
+      (if $run == null then {lists: 0, errs: []}
+       else {lists: 1, errs: duplicate_key_errs("spec.guards"; "req-predicate"; $run)} end);
       ($req.name // "(unnamed)") as $rn
       | reduce ("guards", "criteria") as $s (.;
           if ($req[$s] // null) != null then
             .lists += 1
             | .errs += duplicate_key_errs("\($rn)/\($s)"; "req-predicate"; $req[$s])
-          else . end));
+          else . end)
+      | .errs += [($req.guards // [])[] | predicate_id as $id | select($run_ids | index($id))
+                  | "\($rn)/guards: \($id | @json) is taken by a run guard"]);
 JQ
 JQ_IDENTITY="${JQ_UNIQUE}"$'\n'"${JQ_IDENTITY}"
 
@@ -141,12 +148,22 @@ def doc_report_errors:
          else [] end));
 def cross_doc_errors($reqsets):
   (.spec.requirementSet.name // "") as $rs_name
-  | if ($reqsets | has($rs_name)) then
-      ($reqsets[$rs_name] | sort) as $want
-      | ([(.spec.requirements // [])[].name] | sort) as $got
-      | if $want != $got then
+  | (.spec.requirements // []) as $reported
+  | if $reqsets[$rs_name].ambiguous then
+      ["requirementSet \($rs_name | @json) is the name of more than one set in examples/"]
+    elif ($reqsets | has($rs_name)) then
+      ($reqsets[$rs_name].requirements | sort) as $want
+      | ([$reported[].name] | sort) as $got
+      | (if $want != $got then
           ["requirementSet \($rs_name | @json) has requirements \($want | @json), report has \($got | @json)"]
-        else [] end
+        else [] end)
+        + [$reqsets[$rs_name].runGuards[] as $id
+           | [$reported[] | {name, results: [(.guards // [])[] | select(.predicateId == $id) | del(.displayName)]}] as $listed
+           | (($listed[] | select(.results == []) | "\(.name)/guards: run guard \($id | @json) is missing"),
+              (if [$listed[] | select(.results != []) | .results[0]] | unique | length > 1
+               then "run guard \($id | @json) has more than one result" else empty end),
+              (if [$listed[].results[] | select(has("paths"))] != []
+               then "run guard \($id | @json) is not quantified, so it has no paths" else empty end))]
     else [] end;
 JQ
 JQ_REPORT="${JQ_UNIQUE}"$'\n'"${JQ_REPORT}"
@@ -248,9 +265,14 @@ if ! id_selftest="$(jq -rn "$JQ_IDENTITY"'
   {doc: {spec: {requirements: [{name: "r", criteria: [{name: "peak", aggregation: "p95"}, {name: "peak", aggregation: "max"}]}]}}, want: 1, why: "colliding names"},
   {doc: {spec: {requirements: [{name: "r", criteria: [{name: "a", aggregation: "rate"}, {name: "b", aggregation: "rate"}]}]}}, want: 0, why: "distinct names"},
   {doc: {spec: {requirements: [{name: "r", criteria: [{aggregation: "rate"}, {name: "rate", aggregation: "count"}]}]}}, want: 1, why: "name collides with aggregation"},
-  {doc: {spec: {requirements: [{name: "r", guards: [{aggregation: "rate"}], criteria: [{aggregation: "rate"}]}]}}, want: 0, why: "guard and criterion share id"}
+  {doc: {spec: {requirements: [{name: "r", guards: [{aggregation: "rate"}], criteria: [{aggregation: "rate"}]}]}}, want: 0, why: "guard and criterion share id"},
+  {doc: {spec: {guards: [{aggregation: "rate"}, {aggregation: "rate"}], requirements: [{name: "r", criteria: [{aggregation: "max"}]}]}}, want: 1, why: "dup run guards"},
+  {doc: {spec: {guards: [{aggregation: "rate"}], requirements: [{name: "r", guards: [{aggregation: "rate"}], criteria: [{aggregation: "max"}]}]}}, want: 1, why: "run guard and requirement guard share id"},
+  {doc: {spec: {guards: [{aggregation: "rate"}], requirements: [{name: "r", criteria: [{aggregation: "rate"}]}]}}, want: 0, why: "run guard and criterion share id"},
+  {doc: {spec: {guards: [{aggregation: "rate"}], requirements: [{name: "r", guards: [{aggregation: "count"}], criteria: [{aggregation: "max"}]}]}}, want: 0, why: "unnamed run guard and unnamed guard differ by aggregation"},
+  {doc: {spec: {guards: [{name: "reached", aggregation: "rate"}], requirements: [{name: "r", guards: [{name: "reached", aggregation: "count"}], criteria: [{aggregation: "max"}]}]}}, want: 1, why: "guard takes the name of a run guard"}
 ] as $probes
-| if ($probes | length) < 6 then error("identity probe floor violated") else . end
+| if ($probes | length) < 11 then error("identity probe floor violated") else . end
 | [$probes[] | . as $p | ($p.doc | doc_identity.errs | length) as $got | select($got != $p.want) | "\($p.why): got \($got), want \($p.want)"]
 | .[]
 ' 2>&1)"; then
@@ -258,7 +280,7 @@ if ! id_selftest="$(jq -rn "$JQ_IDENTITY"'
 elif [ -n "$id_selftest" ]; then
   bad "identity selftest: $id_selftest"
 else
-  ok "identity selftest: 6 probes hold"
+  ok "identity selftest: 11 probes hold"
 fi
 
 if ! rp_selftest="$(jq -rn "$JQ_REPORT"'
@@ -302,12 +324,24 @@ fi
 
 if ! xdoc_selftest="$(jq -rn "$JQ_REPORT"'
 {
-  "suite-a": ["whole-run", "checkout"]
+  "suite-a": {requirements: ["whole-run", "checkout"], runGuards: []},
+  "suite-b": {requirements: ["a", "b"], runGuards: ["rate"]},
+  "suite-twice": {requirements: ["a"], runGuards: [], ambiguous: true}
 } as $rs
-| [
+| def run($value): {predicateId: "rate", outcome: "pass", actualValue: $value};
+  def set_b($a; $b): {spec: {requirementSet: {name: "suite-b"}, requirements: [{name: "a", guards: $a}, {name: "b", guards: $b}]}};
+  [
     {d: {spec: {requirementSet: {name: "suite-a"}, requirements: [{name: "checkout"}, {name: "whole-run"}]}}, ok: true, why: "matching requirement names"},
-    {d: {spec: {requirementSet: {name: "suite-a"}, requirements: [{name: "whole-run"}, {name: "extra"}]}}, ok: false, why: "mismatched requirement names"}
+    {d: {spec: {requirementSet: {name: "suite-a"}, requirements: [{name: "whole-run"}, {name: "extra"}]}}, ok: false, why: "mismatched requirement names"},
+    {d: {spec: {requirementSet: {name: "suite-twice"}, requirements: [{name: "a"}]}}, ok: false, why: "report of a name two sets carry"},
+    {d: set_b([run(5)]; [run(5) + {displayName: "Rate"}]), ok: true, why: "run guard on every requirement"},
+    {d: set_b([run(5)]; []), ok: false, why: "run guard missing from a requirement"},
+    {d: set_b([run(5)]; [run(6)]), ok: false, why: "run guard with two results"},
+    {d: set_b([run(5)]; [run(5) + {outcome: "fail", reason: "threshold-not-met"}]), ok: false, why: "run guard with two outcomes of one value"},
+    {d: {spec: {requirementSet: {name: "suite-b"}, requirements: [{name: "a", guards: [run(5)]}, {name: "b"}]}}, ok: false, why: "requirement without any guard"},
+    {d: set_b([{predicateId: "rate", outcome: "pass", paths: []}]; [{predicateId: "rate", outcome: "pass", paths: []}]), ok: false, why: "run guard reported per path"}
   ]
+| if length < 9 then error("cross-doc probe floor violated") else . end
 | [.[] | . as $p | ($p.d | cross_doc_errors($rs)) as $errs
     | select(($p.ok and ($errs | length) > 0) or (($p.ok | not) and ($errs | length) == 0))
     | "\($p.why): \($errs)"]
@@ -317,7 +351,7 @@ if ! xdoc_selftest="$(jq -rn "$JQ_REPORT"'
 elif [ -n "$xdoc_selftest" ]; then
   bad "cross-doc selftest: $xdoc_selftest"
 else
-  ok "cross-doc selftest: 2 probes hold"
+  ok "cross-doc selftest: 9 probes hold"
 fi
 
 if jq -rn "$JQ_REPORT"' [] | rollup_outcomes' >/dev/null 2>&1; then
@@ -344,7 +378,7 @@ for f in "${examples[@]}"; do
     continue
   fi
   if [ "$kind" = "RequirementSet" ]; then
-    if ! updated="$(jq --argjson doc "$ex_json" '.[$doc.metadata.name] = [($doc.spec.requirements // [])[].name]' "$tmp/reqsets.json" 2>&1)"; then
+    if ! updated="$(jq --argjson doc "$ex_json" '.[$doc.metadata.name] = {requirements: [($doc.spec.requirements // [])[].name], runGuards: [($doc.spec.guards // [])[] | .name // .aggregation], ambiguous: has($doc.metadata.name)}' "$tmp/reqsets.json" 2>&1)"; then
       bad "$f: jq failed indexing RequirementSet: $updated"
       continue
     fi
@@ -403,7 +437,7 @@ for f in "${examples[@]}"; do
       ;;
   esac
 done
-[ "$identity_lists" -ge 5 ] || bad "identity check read $identity_lists lists, expected >= 5"
+[ "$identity_lists" -ge 6 ] || bad "identity check read $identity_lists lists, expected >= 6"
 [ "$report_docs" -ge 1 ] || bad "report check read $report_docs docs, expected >= 1"
 section_ok "identity: $identity_lists lists read; report: $report_docs document(s) read"
 
@@ -676,8 +710,23 @@ shape_reject "bad with a null value" 'of({}; {bad: {"error.type": null}, aggrega
 shape_reject "good with a list value" 'of({}; {good: {"error.type": ["a"]}, aggregation: "rate", unit: "%"})'
 shape_reject "bad that is not a map" 'of({}; {bad: "error.type", aggregation: "rate", unit: "%"})'
 shape_reject "good that is not a map" 'of({}; {good: true, aggregation: "rate", unit: "%"})'
-[ "$req_probes" -ge 47 ] || bad "RequirementSet closure probe floor violated: $req_probes < 47"
-[ "$req_accepts" -ge 19 ] || bad "RequirementSet accept probe floor violated: $req_accepts < 19"
+
+run_guard='.spec.guards = [{aggregation: "rate", op: "gte", threshold: 1000, unit: "{request}/s"}]'
+req_accept "run guard beside an endpoint requirement" "$run_guard"' | .spec.requirements = [{name: "checkout", selector: {"loadtest.request.name": "POST /checkout"}, criteria: [{metric: "loadtest.request.duration", aggregation: "p99", op: "lte", threshold: 500, unit: "ms"}]}]'
+req_accept "run guard beside a group requirement" "$run_guard"' | .spec.requirements[0] = {name: "r", selector: {"loadtest.group.name": ["Checkout"]}, criteria: [{aggregation: "count", op: "gte", threshold: 1, unit: "{iteration}"}]}'
+req_reject "empty run guards" '.spec.guards = []'
+req_reject "run guards not a list" '.spec.guards = {aggregation: "rate"}'
+req_reject "unknown field on a run guard" "$run_guard"' | .spec.guards[0].nope = "x"'
+req_reject "selector on a run guard" "$run_guard"' | .spec.guards[0].selector = {}'
+req_reject "run guard rate in ms" "$run_guard"' | .spec.guards[0].unit = "ms"'
+req_reject "run guard rate in {iteration}/s" "$run_guard"' | .spec.guards[0].unit = "{iteration}/s"'
+req_reject "run guard percentile without metric" "$run_guard"' | .spec.guards[0].aggregation = "p99"'
+req_reject "run guards without requirements" "$run_guard"' | del(.spec.requirements)'
+req_accept "run guard count in {request}" "$run_guard"' | .spec.guards[0] |= (.aggregation = "count" | .unit = "{request}")'
+req_reject "run guard count in {iteration}" "$run_guard"' | .spec.guards[0] |= (.aggregation = "count" | .unit = "{iteration}")'
+
+[ "$req_probes" -ge 56 ] || bad "RequirementSet closure probe floor violated: $req_probes < 56"
+[ "$req_accepts" -ge 22 ] || bad "RequirementSet accept probe floor violated: $req_accepts < 22"
 
 # Confirm jv reports the documented message for p95 over a fraction.
 if ! jq '.spec.requirements[0].criteria[0] |= (del(.metric) + {bad: {"error.type": "*"}, aggregation: "p95", unit: "%"})' "$tmp/req_base.json" >"$tmp/p95.json" 2>"$tmp/jq.err"; then

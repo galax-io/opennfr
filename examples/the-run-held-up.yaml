@@ -6,6 +6,8 @@
 # beautiful p99 and has measured nothing: every criterion goes green and the verdict is a lie.
 # A guard states the condition the criteria assume, so a run that did not happen fails where
 # the target reports rather than passing quietly.
+# Here the guard belongs to this one requirement. A condition that every requirement assumes is
+# written once on `spec.guards`, as in every-request-is-fast.yaml.
 #
 # A violated guard and a violated criterion mean different things — the run did not happen, as
 # against the system did not hold — and they send you to different places. The format does not

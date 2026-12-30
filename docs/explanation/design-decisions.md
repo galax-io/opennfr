@@ -32,6 +32,8 @@ Instead, post-run evaluation in [`EvaluationReport`](../reference/evaluation-rep
 - Green latency under an under-delivered run is never reported as `pass`, and the system under test is not blamed for a generator or environment shortfall.
 - Separate states like `warn`, `noData`, `skipped`, or `error` were rejected so consumers never disagree on outcome naming; the cause lives in `reason` instead.
 
+A condition of the whole run is written once, in `spec.guards`. A selector binds everything under its requirement, so a run condition under an endpoint requirement would be a condition about that endpoint, and a requirement made only to hold a guard would need a criterion nobody meant. Giving a guard a selector of its own was rejected for the same reason the selector sits on the requirement: the run condition would be written again in every requirement that assumes it.
+
 ## One `rate` word across three predicate shapes
 
 `rate` means per-second throughput when a predicate has neither `metric` nor `bad`/`good`, fraction share when `bad` or `good` is present, and metric observations per second when `metric` is present.
