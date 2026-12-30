@@ -157,11 +157,32 @@
         },
         "bad": {
           "$ref": "#/$defs/selector",
-          "description": "Makes this a fraction: the numerator is the selected requests that also match this, the denominator is the requirement's selection. Narrows, never replaces, so it carries only what puts a request on that side. An error rate is `bad: {error.type: \"*\"}`, after OpenSLO's ratioMetric. There is no errors metric, which is also what OpenTelemetry does."
+          "properties": {
+            "loadtest.request.name": false,
+            "loadtest.group.name": false
+          },
+          "description": "Makes this a fraction: the numerator is the selected requests that also match this, the denominator is the requirement's selection. Narrows, never replaces, so it carries only what puts a request on that side: what happened to a request, never which request it is, so it names neither a request nor a group. An error rate is `bad: {error.type: \"*\"}`, after OpenSLO's ratioMetric. There is no errors metric, which is also what OpenTelemetry does.",
+          "examples": [
+            {
+              "error.type": "*"
+            },
+            {
+              "error.type": "timeout"
+            }
+          ]
         },
         "good": {
           "$ref": "#/$defs/selector",
-          "description": "The same, for the side that went right. At most one of `bad` or `good`."
+          "properties": {
+            "loadtest.request.name": false,
+            "loadtest.group.name": false
+          },
+          "description": "The same, for the side that went right. At most one of `bad` or `good`.",
+          "examples": [
+            {
+              "http.response.status_code": 200
+            }
+          ]
         }
       },
       "examples": [
@@ -284,9 +305,247 @@
               "metric"
             ]
           }
+        },
+        {
+          "description": "A rate over a fraction is a share: % or 1.",
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "rate"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "bad"
+                ]
+              },
+              {
+                "required": [
+                  "good"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "%",
+                  "1"
+                ]
+              }
+            }
+          }
         }
       ],
       "description": "One machine-checkable statement about the requests the requirement selects. `aggregation` + `op` + `threshold` + `unit` is the whole shape; `metric` says what to measure of them, and `bad`/`good` makes it a fraction of them instead."
+    },
+    "countedRequests": {
+      "description": "The unit of a predicate that counts requests: `count`, over them or over a fraction of them, is {request}, and `rate` over them is {request}/s. A predicate with a `metric` is measured in the unit of the metric.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "count"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "not": {
+              "required": [
+                "metric"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "{request}"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "rate"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "metric"
+                  ]
+                },
+                {
+                  "required": [
+                    "bad"
+                  ]
+                },
+                {
+                  "required": [
+                    "good"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "{request}/s"
+              }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "aggregation": "rate",
+          "op": "gte",
+          "threshold": 200,
+          "unit": "{request}/s"
+        }
+      ]
+    },
+    "countedTraversals": {
+      "description": "The unit of a predicate that counts group traversals: `count` over them is {iteration} and `rate` over them is {iteration}/s. `count` over a fraction of them is {iteration}, or {request}, the spelling released renderers read. A predicate with a `metric` is measured in the unit of the metric.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "count"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "metric"
+                  ]
+                },
+                {
+                  "required": [
+                    "bad"
+                  ]
+                },
+                {
+                  "required": [
+                    "good"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "{iteration}"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "count"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "not": {
+              "required": [
+                "metric"
+              ]
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "bad"
+                ]
+              },
+              {
+                "required": [
+                  "good"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "{iteration}",
+                  "{request}"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "aggregation": {
+                "const": "rate"
+              }
+            },
+            "required": [
+              "aggregation"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "metric"
+                  ]
+                },
+                {
+                  "required": [
+                    "bad"
+                  ]
+                },
+                {
+                  "required": [
+                    "good"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "{iteration}/s"
+              }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "aggregation": "rate",
+          "op": "gte",
+          "threshold": 5,
+          "unit": "{iteration}/s"
+        }
+      ]
     },
     "requirement": {
       "type": "object",
@@ -320,9 +579,59 @@
         },
         "selector": {
           "$ref": "#/$defs/selector",
-          "description": "Which requests this requirement is about — written once, and binding every criterion and guard beneath it. What the values mean is on the selector definition this refers to."
+          "description": "Which requests this requirement is about — written once, and binding every criterion and guard beneath it. The rules are in docs/reference/requirement-set.md § selector."
         }
       },
+      "allOf": [
+        {
+          "description": "A selector naming a group hierarchy and no request name selects traversals of that group, which are counted as iterations. Any other selector selects requests.",
+          "if": {
+            "properties": {
+              "selector": {
+                "required": [
+                  "loadtest.group.name"
+                ],
+                "not": {
+                  "required": [
+                    "loadtest.request.name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "selector"
+            ]
+          },
+          "then": {
+            "properties": {
+              "guards": {
+                "items": {
+                  "$ref": "#/$defs/countedTraversals"
+                }
+              },
+              "criteria": {
+                "items": {
+                  "$ref": "#/$defs/countedTraversals"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "guards": {
+                "items": {
+                  "$ref": "#/$defs/countedRequests"
+                }
+              },
+              "criteria": {
+                "items": {
+                  "$ref": "#/$defs/countedRequests"
+                }
+              }
+            }
+          }
+        }
+      ],
       "examples": [
         {
           "name": "checkout",
@@ -437,7 +746,7 @@
     },
     "selector": {
       "type": "object",
-      "description": "Selects requests by attribute, or selects group traversals when `loadtest.group.name` is given without `loadtest.request.name`; every entry must match, by equality. {} is every request. `loadtest.group.name` is an ordered list of recorded group names, outermost first, at any depth — each element a literal recorded name, matched as the whole hierarchy and never a prefix of it. Without `loadtest.request.name`, it selects traversals of that exact group hierarchy for group-level metrics (`loadtest.group.duration`, `loadtest.group.cumulated_duration`) and group counts/rates where a target supports them. `\"*\"` in an element is the one exception, and is presence there as everywhere: a group at that position with any name, never a group whose recorded name is `*`. Where a selector names a request, an absent `loadtest.group.name` means the empty hierarchy: the request has no enclosing group. That is the only rule beyond equality, and it fires only where a request is named \u2014 and `\"*\"` is not a name, so a selector carrying it in place of a request name names none and the rule does not fire. Nothing else is relaxed: where such a selector also spells `loadtest.group.name`, that hierarchy binds as it always does, and it is `{loadtest.request.name: \"*\"}` alone that reaches every recorded position at any depth. A value of \"*\" means the attribute is present with any value; on a requirement's selector it also quantifies, stating the requirement once of each request position the selector admits — a position being a request's enclosing groups, in order, then its name, as the run records it — not once per distinct value, and not once per occurrence. Inside `bad` or `good` it does not quantify: those narrow a numerator, which is one number. Attribute names are not enumerated \u2014 they are borrowed from OpenTelemetry. A value is a string, a number or a boolean, save `loadtest.group.name`, whose value is the ordered list above.",
+      "description": "Selects requests by attribute, or group traversals where `loadtest.group.name` is given without `loadtest.request.name`. Every entry matches by equality, and {} is every request. `loadtest.group.name` is the ordered list of recorded group names, outermost first, and `\"*\"` is presence. The rules for the hierarchy, `\"*\"` and quantification, with worked examples, are in docs/reference/requirement-set.md § selector.",
       "examples": [
         {},
         {

@@ -58,45 +58,11 @@ struck in constitution 2.0.0 and kept out in 6.0.0 in favour of the three-outcom
 
 ### selector
 
-Selects requests by attribute, or selects group traversals by exact group hierarchy; a map where every
-entry must match, by equality. Written once per requirement. `{}` is every request, said
-explicitly, and reads as one statement about all of them together.
-
-`loadtest.group.name` is an ordered list of group names, outermost first, at any depth. Paired with
-`loadtest.request.name`, it names that request's enclosing groups:
-`{loadtest.group.name: [Checkout, Payment], loadtest.request.name: GET /test/id}` is that request
-inside `Payment` inside `Checkout`. Without `loadtest.request.name`, a group-only selector such as
-`{loadtest.group.name: [Checkout]}` selects traversals of that exact group hierarchy itself for
-group-level metrics (`loadtest.group.duration`, `loadtest.group.cumulated_duration`) and group
-counts/rates where a target supports them — independently of any single target. Each element is a
-literal recorded name — `"*"`
-excepted, which is presence there as everywhere: a group at that position with any name, never a
-group whose recorded name is `*` — so a group actually called `Checkout / Payment` is one element
-and not two. The list is matched by equality
-like every other value, which makes it the request's whole hierarchy and not a prefix of it.
-`"*"` means the attribute is present with any value — it is presence, not a glob. On a
-**requirement's** selector it also quantifies: the requirement is stated once of each **request
-position** the selector admits — a position being a request's enclosing groups, in order, then its
-name, as the run records it. Not once per distinct value, and not once per occurrence: one name
-recorded under two different hierarchies is two positions and two statements — while that same
-name nested inside `[Checkout, Payment]` is one position however deep it sits — and one position
-hit a thousand times is one. So `{loadtest.request.name: "*"}` is one statement per recorded position where `{}`
-is one statement over all of them, and because `"*"` is not a name, no hierarchy is claimed and the
-quantifier reaches every position at any depth. Inside `bad` or `good` it does not quantify — those
-narrow a numerator, and a numerator is one number.
-
-One rule governs an absent hierarchy, and it is the only rule a selector has beyond equality:
-**where a selector names a request, an absent `loadtest.group.name` means the empty hierarchy** —
-the request has no enclosing group. So `{loadtest.request.name: POST /checkout}` is that request at
-the root, and the request of the same name inside `Checkout` is a different request, written
-`{loadtest.group.name: [Checkout], loadtest.request.name: POST /checkout}`. The rule fires only
-where a request is named: `{}` names none, and `"*"` is not a name. Everything here reads the same
-inside `bad` and `good`, and reads inertly: the only numerator any surveyed target renders is
-`{error.type: "*"}`, which names no request.
-
-A selector otherwise matches presence, never absence. That is why `bad` can be written and its
-mirror image cannot; the hierarchy is the exception because it is not a filter but a position, and
-a position is complete or it is not one.
+Selects the requests, or the group traversals, that a statement is about: a map of attribute name to
+value, written once per requirement. `{}` is every request, said explicitly.
+`loadtest.group.name` is the ordered list of the groups around a request, outermost first, and `"*"`
+is presence rather than a pattern. The rules, with worked examples, are in
+[`RequirementSet` Reference § selector](docs/reference/requirement-set.md#selector).
 
 *Rejected*: a **scalar** `loadtest.group.name` — what this entry carried until #53. It stopped at
 one group, so a request nested deeper was unwritable, and the spelling reached for instead,
@@ -124,7 +90,12 @@ arity: presence in a scalar value, a literal name in a list element, with one se
 carry both at once. The argument for it is recorded because it is the strongest one and is what
 would revive the reading: an element of a list is not a value of the attribute. What the reading
 kept costs is stated where it falls — a group whose recorded name is literally `*` is unnameable,
-as a request of that name already is.
+as a request of that name already is. A spelling for **a request inside a group, at any depth**,
+which `["*"]` is not, being exactly one level: no surveyed target asserts over the requests inside
+any group. Gatling `<= 3.16` has no such scope, and `forEachGroup` of Gatling `3.17.0` states its
+condition of each group itself, checked 2026-12-30. `{loadtest.request.name: "*"}` reaches every
+request at any depth, grouped or not. What would reverse it: a surveyed target with a scope over
+the requests inside any group.
 
 ### metric
 
@@ -233,11 +204,19 @@ and `aggregation` states one. It is a distinct measured quantity, so it takes a 
 Makes a predicate a fraction of the selected requests rather than a measurement of something they
 carry. Both narrow the requirement's selection: the numerator is the selected requests that also
 match, the denominator is the requirement's own selection, so the denominator is never written
-twice. At most one of the two appears.
+twice. At most one of the two appears. A numerator says what happened to a request, never which
+request it is, so it names neither a request nor a group: which requests is the job of the
+requirement's `selector`.
 
 *Rejected*: an `error_rate` metric — a derived quantity is not a metric, and a second vocabulary is
 a second source of truth. `total` as an explicit denominator — it is the requirement's selection by
-construction, and writing it twice invites the two to disagree.
+construction, and writing it twice invites the two to disagree. **Naming a request or a group inside
+a numerator** — a request named there without its group, under a requirement about grouped
+requests, leaves the numerator empty whatever the run did, so the predicate passes and has checked
+nothing; so does a name that disagrees with the requirement's own. JSON Schema cannot compare the
+two selectors, and no surveyed target renders such a numerator. **Reading the group rule differently
+inside a numerator** — one map would then have two readings, and a disagreeing name would still
+leave the numerator empty.
 
 ### aggregation
 
@@ -271,10 +250,20 @@ escaping somewhere on the way.
 
 `threshold` is a number, always — no decimal strings, no embedded unit. `unit` is mandatory and
 drawn from a closed enumeration. A mandatory unit settles "is 0.1 a fraction or a percentage?",
-which OpenSLO answers with two fields and this format answers with one.
+which OpenSLO answers with two fields and this format answers with one. Where a predicate carries no
+`metric`, its shape fixes the unit: a share is `%` or `1`; a count of requests is `{request}` and
+their rate `{request}/s`; a count of group traversals is `{iteration}` and their rate
+`{iteration}/s`, one iteration being one traversal of the selected group. A count of a fraction of
+traversals may also be written `{request}`: that is the only spelling `gatling-picatinny` 1.31.0
+reads for it (checked `2026-12-30`), and a released renderer that reads `{iteration}` there is what would retire it. With a
+`metric` the unit is the metric's, which the schema does not know.
 
-*Rejected*: full UCUM — a grammar parser for seventeen units is the string-DSL mistake in a
-different hat. `threshold: "500ms"` — that is string parsing. A **precision bound on `threshold`**
+*Rejected*: a `{traversal}` unit for group traversals — a second word for what `{iteration}`
+already denotes, with no producer that tells them apart. `{request}` for a count of traversals — a
+traversal is not a request, and a reader would compare the two numbers; it stays only for a count of
+a fraction, where documents already carry it. Full UCUM — a grammar parser
+for seventeen units is the string-DSL mistake in a different hat. `threshold: "500ms"` — that is
+string parsing. A **precision bound on `threshold`**
 (`multipleOf`, or a stated significant-digit limit) — proposed as the way to settle whether a
 converted threshold is a whole number, and refused on two independent grounds. It narrows the
 schema to one target's reach, which § *aggregation* already refused in these words when #57
