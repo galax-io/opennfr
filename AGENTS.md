@@ -1,6 +1,6 @@
 # OpenNFR — Agent Guide
 
-An open, tool-agnostic format for load testing requirements and post-run evaluation results. Two JSON Schemas (`RequirementSet` and `EvaluationReport`), a validated corpus, and documentation (`README.md` and `docs/`) describing every field. Consumers will be load-test adapters, post-run evaluators, and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — schemas, a corpus and a gate — and nothing renders or evaluates in this repository yet. Nothing is stable yet.
+An open, tool-agnostic format for load testing requirements and post-run evaluation results. Two JSON Schemas (`RequirementSet` and `EvaluationReport`), a validated corpus, and documentation (`README.md` and `docs/`) describing every field. Consumers will be load-test adapters, post-run evaluators, and CI backends; the vocabulary and the OpenTelemetry names it borrows are the compatibility surface. The format is minimally usable — schemas, a corpus and a gate — and language SDKs are authorized under `sdk/<lang>/` (starting with Go), though none is implemented yet. Nothing is stable yet.
 
 ## Role
 
@@ -8,15 +8,17 @@ Principal Engineer: format and specification design, load testing, observability
 
 ## Stack
 
-No application code. Two JSON Schemas (`schema/opennfr.io/v1/requirementset.schema.json` and `schema/opennfr.io/v1/evaluationreport.schema.json`), documents validated against them in `examples/`, markdown, and a gate in bash using standard CLI tools (`jv`, `yq`, `jq`, `awk`). A Go reference implementation is anticipated but not started; constructs are already screened for whether they decode without a custom unmarshaler.
+Two JSON Schemas (`schema/opennfr.io/v1/requirementset.schema.json` and `schema/opennfr.io/v1/evaluationreport.schema.json`), documents validated against them in `examples/`, markdown, a gate in bash using standard CLI tools (`jv`, `yq`, `jq`, `awk` — no Go or Python in the gate), and authorized language SDKs under `sdk/<lang>/` (`sdk/go/` for Go first, with `sdk/jvm/`, `sdk/python/`, and future languages following the same layout). No SDK exists on disk yet; constructs are already screened for whether they decode without a custom unmarshaler.
 
 ## Structure
 
-`README.md` and `docs/` -> the format documentation: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `ideas/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
+`README.md` and `docs/` -> the format documentation: what it is, every field, `EvaluationReport`, and what a target can actually assert; `schema/` -> the schemas, which decide; `examples/` -> the validated corpus; `sdk/` -> (reserved; not yet created) per-language SDKs, one directory per language (`sdk/go/` for the Go module `github.com/galax-io/opennfr/sdk/go`, `sdk/jvm/` for JVM artifacts, `sdk/python/` for the Python package), keeping the repository root language-agnostic; `GLOSSARY.md` -> the terms; `CONTRIBUTING.md` -> how to propose a change; `scripts/` -> the gate (`verify.sh`) and its test suites; `ideas/ideas.md` -> constructs the format does not have; `specs/` -> spec-kit working dir, read as history. One file there is not history and says so in its own text: `specs/004-strip-to-schema/contracts/gatling-reach.md` is a redirect, kept only so the links written to it keep resolving.
 
 ## Architecture
 
 The schema decides; `README.md` and `docs/` explain it, keeping each field description and target reach statement in one place so copies do not drift — a second target is a second section, not a second copy. `GLOSSARY.md` defines the terms the schema carries. Compatibility-sensitive: any OpenTelemetry semantic convention name borrowed by the format, and any field name that appears in a published example.
+
+**Route 1 constraint for SDKs (Constitution Principle VI):** every SDK under `sdk/<lang>/` MUST read target capabilities (reach) from the repository's single machine-readable target description data rather than encoding target-specific reach rules or capability tables in application code. An SDK that decides reach in code becomes a second target description and violates Principle VI.
 
 ## Test Model
 
@@ -27,7 +29,7 @@ The test rules are the constitution's Principle III; this is what each layer cov
 | gate | the published documents, by `scripts/verify.sh` |
 | shell | hermetic bash suites of the scripts and hooks, `scripts/*_test.sh` and `.githooks/*_test.sh` |
 
-`scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks GFM tables across `README.md` and `docs/`, markdown links (including reference definitions), `ideas/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published.
+`scripts/verify.sh` validates every document in `examples/` against its `schema/opennfr.io/v1/` schema (`RequirementSet` or `EvaluationReport`) with `jv`, checks YAML-to-JSON invariants with `yq` and `jq` (plus self-tests), runs `identity`, `report`, and cross-document semantic checks and self-tests in `jq`, validates root and embedded (`$defs` and inline object) schema examples, checks parity of shared `$defs`, probes that both schemas still reject what they must, checks GFM tables across `README.md` and `docs/`, markdown links (including reference definitions), `ideas/` isolation, and English-only text with `awk`. It needs `jv` (`github.com/santhosh-tekuri/jsonschema/cmd/jv`), `yq` (`mikefarah/yq` v4), and `jq`. Automated target-reach checking (Gatling capability tables) is deferred to the Go SDK rather than duplicated in bash. `examples/` is the validated corpus and the only place documents are published. Build and verification commands live in `.ai-sdlc/verification.yaml` (not in `AGENTS.md`, per `scripts/check-rules.sh`), currently running `bash scripts/verify.sh` on `golang:1.26-trixie`. Each SDK under `sdk/<lang>/` will add its language test command (for example, `go test ./...` for `sdk/go/`) to `.ai-sdlc/verification.yaml` and CI when its module lands.
 
 ## Boundaries
 
@@ -35,7 +37,7 @@ The test rules are the constitution's Principle III; this is what each layer cov
 
 **Ask first**, when the task or its spec does not already say so: a new or upgraded dependency, a breaking change of a published API or a serialized format, a change of how a release is built or published, a licence change, a change of an OpenTelemetry name the format borrows or of a field name in a published example. Others depend on these, and a published version cannot be taken back. With no one to answer, leave that part undone and say so in the answer.
 
-**Never:** link into `ideas/` from outside it (name the path in a code span); weaken a check of `scripts/verify.sh` to make a change pass; write explanatory comments inside function, method, or test bodies (comments are strictly for package/declaration documentation and mandatory tool directives); when changing code that holds such a comment, remove it and rework the code it excuses.
+**Never:** link into `ideas/` from outside it (name the path in a code span); encode target reach or tool-capability tables in SDK code instead of reading the machine-readable target description (Principle VI); weaken a check of `scripts/verify.sh` to make a change pass; write explanatory comments inside function, method, or test bodies (comments are strictly for package/declaration documentation and mandatory tool directives); when changing code that holds such a comment, remove it and rework the code it excuses.
 
 ## Release
 

@@ -2,13 +2,13 @@
 
 ## Scope
 
-This repository owns the OpenNFR format for load testing requirements and post-run evaluation results: its JSON Schemas (`RequirementSet` and `EvaluationReport`), the documentation (`README.md` and `docs/`) that describes every field and what a target can assert, the glossary, the corpus of examples and the gate that validates them.
+This repository owns the OpenNFR format for load testing requirements and post-run evaluation results: its JSON Schemas (`RequirementSet` and `EvaluationReport`), the documentation (`README.md` and `docs/`) that describes every field and what a target can assert, the glossary, the corpus of examples, the gate that validates them, and language SDKs under `sdk/<lang>/` (Go first, with JVM, Python, and other languages following) that remain subordinate to the schemas and target descriptions.
 
 ## Core Principles
 
 ### I. Vocabulary Before Features (NON-NEGOTIABLE)
 
-The vocabulary is the product. This repository ships terms, not code, and a term is
+The vocabulary is the product. It comes before any implementation in this repository, and a term is
 harder to withdraw than a feature.
 
 - A new term MUST appear in `GLOSSARY.md` before it appears in an example, a
@@ -212,4 +212,4 @@ to what one tool runs today is that tool's format.
 - A violation is fixed or the constitution is amended, never silently accepted.
 - A plan's Constitution Check names only the principles the change touches.
 
-**Version**: 7.1.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2026-12-25
+**Version**: 8.0.0 | **Ratified**: 2026-08-10 | **Last Amended**: 2027-01-01
