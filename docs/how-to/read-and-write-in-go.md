@@ -87,7 +87,7 @@ check may find more. In your code, branch on `Code` and `Path`, not on `Message`
 
 ### Check a report against its set
 
-`ValidateAgainst` checks that a report belongs to a set. It does not check either document on its own: `Decode`
+`ValidateAgainst` checks that a report belongs to a set; it does not compare [criteria, thresholds or values](../../sdk/go/README.md#checks). It does not check either document on its own: `Decode`
 has done that here. For a document built in code, call `Validate` first.
 
 ```go

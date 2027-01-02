@@ -60,7 +60,7 @@ Write all predicates for that selection under `criteria`.
   ```
 
 - **Group duration:** under a group-only selector, choose the metric that matches whether think time and pauses belong in the budget:
-  - Use `metric: loadtest.group.duration` for wall-clock duration including pauses and timers.
+  - Use `metric: loadtest.group.duration` for wall-clock duration including pauses and timers. Gatling cannot assert it, and `gatling-picatinny` 1.32.1 [checks the cumulated time instead](check-with-gatling.md#read-the-verdict-and-the-exit-code), with only a warning.
   - Use `metric: loadtest.group.cumulated_duration` for the sum of enclosed operation durations excluding pauses and timers.
   - Check [Gatling](../reference/gatling.md#metrics) or [JMeter](../reference/jmeter.md) before relying on native tool rendering for group metrics.
 

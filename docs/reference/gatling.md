@@ -50,6 +50,8 @@ Gatling's assertion scopes are `Global`, `ForAll`, and `Details(parts)` where `p
 | `http.client.request.body.size`, `http.client.response.body.size` | — | **cannot** — assertion DSL reaches response time and request counts only |
 | Any other metric | — | **cannot** — only `loadtest.request.duration` and `loadtest.group.cumulated_duration` have checked Gatling `<= 3.16` assertion renderings |
 
+`gatling-picatinny` 1.32.1 does not refuse `loadtest.group.duration`: it checks the cumulated time of the group's requests instead and logs a warning (checked `2027-01-02`).
+
 ### Gatling `3.17.0` SLO API note (checked `2026-12-21`)
 
 In Gatling `3.17.0`, `GroupScope` splits group timing into `activeTime` (`SloMeasure.ActiveTime`, backed by `groupCumulatedResponseTimeGeneralStats`, evaluated in both OSS and Enterprise, corresponding to `loadtest.group.cumulated_duration` with the same concurrent `.resources(...)` behavior) and `duration` (`SloMeasure.Duration`, wall-clock including pauses, Enterprise-only — OSS emits `SloResult.NotEvaluated` / `N/A` without failing the run — corresponding to `loadtest.group.duration`). The capability tables in this document specify the Gatling `<= 3.16` assertion DSL; a separate `3.17+` SLO profile is tracked separately.

@@ -114,6 +114,8 @@ The argument of `fromYaml` is a file path, not a classpath resource. A relative 
 mvn gatling:test -Dgatling.simulationClass=demo.CheckoutSimulation
 ```
 
+For the Scala class, name `demo.CheckoutScalaSimulation` instead. Maven compiles Scala only with `scala-maven-plugin` in the build.
+
 ### Read the verdict and the exit code
 
 A passing run ends with one line for each criterion and guard, and `mvn` exits with `0`:
@@ -136,6 +138,8 @@ Global: count of all events is greater than or equal to 50.0 : true (actual : 10
 ```
 
 The lines show the scope and the statistic, not your `name` or `displayName`. A guard is one more assertion: when its line is `false`, the run did not meet the condition your criteria assume, so do not take the other lines as a result.
+
+One metric is not refused although Gatling cannot assert it. For `loadtest.group.duration`, `gatling-picatinny` `1.32.1` logs a warning and checks the cumulated time of the group's requests instead. That time leaves pauses out, so the run can pass although the group took longer than your threshold. Write `loadtest.group.cumulated_duration`, with a threshold for the time without pauses.
 
 An exit code of `1` can also mean that no test ran. When Gatling cannot assert something in the file, `fromYaml` throws and lists what it refused:
 

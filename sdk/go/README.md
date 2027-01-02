@@ -103,6 +103,9 @@ the JSON form of the value.
 `ValidateAgainst` checks a pair: the report names the set, holds its requirements, and lists every run guard of
 the set in each of them, with the same result in all and without paths.
 
+`ValidateAgainst` does not compare criteria, thresholds or requirement guards with the set, and no check compares
+an actual value with its threshold: a report that passes these checks can still state a wrong outcome.
+
 ## Errors
 
 A document that is not valid gives an `*InvalidError`. Its `Problems` are those of the stage that failed, ordered

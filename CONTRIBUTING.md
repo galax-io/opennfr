@@ -37,7 +37,7 @@ downstream consumer breaks on.
    new construct, say what case the format cannot express today.
 2. Branch from `main`. One concern per pull request — a change to the format and a tidy-up of the
    prose are two.
-3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), `jq`, `awk`, `git` and `base64`,
+3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), `jq`, `awk` (GNU or BSD, not `mawk`), `git` and `base64`,
    and checks the examples, the [conformance cases](conformance/README.md), the schemas, and the tables, links
    and English text of the documentation. A change to the rules also needs `go test ./...` in `sdk/go/`.
    When you change a script or a hook, run its suite too: `bash scripts/<name>_test.sh`. Turn the
