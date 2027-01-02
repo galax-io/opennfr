@@ -1,0 +1,10 @@
+apiVersion: opennfr.io/v2
+kind: RequirementSet
+metadata:
+  name: probe
+spec:
+  requirements:
+    - name: checkout
+      selector: {}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p95, op: lte, threshold: 500, unit: ms}

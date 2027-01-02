@@ -1,0 +1,16 @@
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata:
+  name: pair-probe
+spec:
+  guards:
+    - {aggregation: rate, op: gte, threshold: 200, unit: "{request}/s"}
+  requirements:
+    - name: checkout
+      selector: {loadtest.request.name: POST /checkout}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p95, op: lte, threshold: 500, unit: ms}
+    - name: search
+      selector: {loadtest.request.name: GET /search}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p95, op: lte, threshold: 500, unit: ms}

@@ -1,0 +1,18 @@
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata:
+  name: probe
+  displayName: "<<"
+  annotations:
+    date: "2026-12-21"
+    number: "5"
+    flag: "true"
+    nothing: "null"
+    word: "yes"
+    empty: ""
+spec:
+  requirements:
+    - name: checkout
+      selector: {}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p95, op: lte, threshold: 500, unit: ms}

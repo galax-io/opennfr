@@ -1,0 +1,14 @@
+apiVersion: opennfr.io/v1
+kind: EvaluationReport
+metadata:
+  name: probe-report
+spec:
+  requirementSet:
+    name: probe
+  evaluator: {name: e, version: "1", relativeError: 1.5}
+  outcome: pass
+  requirements:
+    - name: checkout
+      outcome: pass
+      criteria:
+        - {predicateId: p95, op: lte, threshold: 500, unit: "ms", actualValue: 320, outcome: pass}

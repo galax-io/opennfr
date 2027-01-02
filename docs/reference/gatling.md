@@ -37,7 +37,7 @@ Gatling's assertion scopes are `Global`, `ForAll`, and `Details(parts)` where `p
 
 - **Name collision on `details(...)`:** `LogFileData.findPathByParts` performs a `collectFirst` over a `mutable.HashMap` containing both request paths and group paths. A rendered `details(...)` path must not simultaneously match both a recorded request path and a recorded group path; otherwise, which one matches depends on hash order, and a group match reads `groupCumulatedResponseTimeGeneralStats` instead of request response time. `forAll()` does not call `findPathByParts`.
 - **Guard quantification:** A requirement's `selector` binds both `criteria` and `guards`. Under `{loadtest.request.name: "*"}`, guards render as `forAll()` assertions per observed request position (and yield zero checks on an empty run). A [run guard](requirement-set.md#run-guards) (`spec.guards`) renders once as a `global` assertion, whatever the requirements select. A violated assertion fails the Gatling run; Gatling does not mark the other assertions as not assertable.
-- **Renderer support of run guards:** `gatling-picatinny` 1.31.0 does not read `spec.guards` (checked `2026-12-30`). It ignores the key without an error, so the run passes with the condition unchecked. With that release, write the condition under a requirement whose `selector` is `{}`, which renders as `global`.
+- **Renderer support of run guards:** `gatling-picatinny` 1.31.0 (checked `2026-12-30`) and 1.32.1 (checked `2027-01-02`) do not read `spec.guards`. It ignores the key without an error, so the run passes with the condition unchecked. With those releases, write the condition under a requirement whose `selector` is `{}`, which renders as `global`.
 
 ## Metrics
 
@@ -49,6 +49,8 @@ Gatling's assertion scopes are `Global`, `ForAll`, and `Details(parts)` where `p
 | `http.client.request.duration` | — | **cannot** — retired in v0.8.0 and not aliased |
 | `http.client.request.body.size`, `http.client.response.body.size` | — | **cannot** — assertion DSL reaches response time and request counts only |
 | Any other metric | — | **cannot** — only `loadtest.request.duration` and `loadtest.group.cumulated_duration` have checked Gatling `<= 3.16` assertion renderings |
+
+`gatling-picatinny` 1.32.1 does not refuse `loadtest.group.duration`: it checks the cumulated time of the group's requests instead and logs a warning (checked `2027-01-02`).
 
 ### Gatling `3.17.0` SLO API note (checked `2026-12-21`)
 

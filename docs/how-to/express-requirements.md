@@ -60,7 +60,7 @@ Write all predicates for that selection under `criteria`.
   ```
 
 - **Group duration:** under a group-only selector, choose the metric that matches whether think time and pauses belong in the budget:
-  - Use `metric: loadtest.group.duration` for wall-clock duration including pauses and timers.
+  - Use `metric: loadtest.group.duration` for wall-clock duration including pauses and timers. Gatling cannot assert it, and `gatling-picatinny` 1.32.1 [checks the cumulated time instead](check-with-gatling.md#read-the-verdict-and-the-exit-code), with only a warning.
   - Use `metric: loadtest.group.cumulated_duration` for the sum of enclosed operation durations excluding pauses and timers.
   - Check [Gatling](../reference/gatling.md#metrics) or [JMeter](../reference/jmeter.md) before relying on native tool rendering for group metrics.
 
@@ -116,6 +116,6 @@ spec:
         - {metric: loadtest.request.duration, aggregation: p99, op: lte, threshold: 500, unit: ms}
 ```
 
-Every requirement of the document assumes it. It is stated over all requests of the run, so a count or rate in it counts requests. Check that your renderer reads `spec.guards`: `gatling-picatinny` 1.31.0 [ignores it without an error](../reference/gatling.md#preconditions-and-binding-behavior) (checked `2026-12-30`). Use `guards` under one requirement for a condition about the requests that requirement selects. Under a quantified `{loadtest.request.name: "*"}` selector such a guard applies per observed request position and passes vacuously when no request is recorded. See [About OpenNFR's design decisions](../explanation/design-decisions.md#guards-vs-criteria-and-the-three-outcome-model) for background on guards.
+Every requirement of the document assumes it. It is stated over all requests of the run, so a count or rate in it counts requests. Check that your renderer reads `spec.guards`: `gatling-picatinny` 1.32.1 [ignores it without an error](check-with-gatling.md#move-run-guards-under-a-requirement) (checked `2027-01-02`). Use `guards` under one requirement for a condition about the requests that requirement selects. Under a quantified `{loadtest.request.name: "*"}` selector such a guard applies per observed request position and passes vacuously when no request is recorded. See [About OpenNFR's design decisions](../explanation/design-decisions.md#guards-vs-criteria-and-the-three-outcome-model) for background on guards.
 
 For complete validated examples, inspect [`examples/one-request-is-fast.yaml`](../../examples/one-request-is-fast.yaml), [`examples/fast-and-reliable.yaml`](../../examples/fast-and-reliable.yaml), [`examples/every-request-is-fast.yaml`](../../examples/every-request-is-fast.yaml), and [`examples/the-run-held-up.yaml`](../../examples/the-run-held-up.yaml), then [validate your document](validate-documents.md).

@@ -1,0 +1,11 @@
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata:
+  name: probe
+spec:
+  requirements:
+    - name: checkout
+      selector: {}
+      criteria:
+        - {metric: m, aggregation: max, op: lte, threshold: 9007199254740993, unit: ms}
+        - {metric: m, aggregation: min, op: gte, threshold: 0.1000000000000000055511151231257827, unit: ms}

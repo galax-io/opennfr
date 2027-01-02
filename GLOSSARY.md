@@ -423,6 +423,16 @@ whenever a recorded group or request name contains the delimiter.
 
 ---
 
+### conformance case
+
+A document, or a pair of a set and a report, that every implementation of the format judges alike. It sits in
+`conformance/` under `valid/` or `invalid/`; an invalid one names the code and the place of each problem.
+
+*Rejected*: `fixture` — names what a test uses, not what an implementation owes. `example` — `examples/` shows
+how to write a document, and a conformance case is often written to be refused.
+
+---
+
 ## Reserved
 
 ### workload

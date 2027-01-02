@@ -41,3 +41,36 @@ jobs:
       # the gate is only as good as its own tests, so they run where it does
       - name: Test the gate
         run: bash scripts/verify_test.sh
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: sdk/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+          cache-dependency-path: sdk/go/go.sum
+
+      - run: go vet ./...
+
+      - run: go test -race -shuffle=on ./...
+
+      - name: Fuzz reading
+        run: go test -run '^$' -fuzz FuzzDecode -fuzztime 30s .
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          working-directory: sdk/go
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

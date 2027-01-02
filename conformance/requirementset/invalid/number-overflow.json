@@ -1,0 +1,1 @@
+{"apiVersion":"opennfr.io/v1","kind":"RequirementSet","metadata":{"name":"probe"},"spec":{"requirements":[{"name":"checkout","selector":{},"criteria":[{"metric":"m","aggregation":"max","op":"lte","threshold":1e400,"unit":"ms"}]}]}}

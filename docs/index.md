@@ -1,18 +1,28 @@
 # OpenNFR Documentation
 
-OpenNFR is an open, tool-agnostic format for load testing requirements (`RequirementSet`) and post-run evaluation results (`EvaluationReport`). The schemas in [`schema/`](../schema/) define the normative contract, [`examples/`](../examples/) holds the validated corpus, and [`GLOSSARY.md`](../GLOSSARY.md) defines the vocabulary and rejected alternatives.
+OpenNFR is an open format for load testing requirements (`RequirementSet`) and post-run evaluation results (`EvaluationReport`) that names no tool. The [schemas](../schema/) decide what a document may contain. This repository runs no load test and computes no result.
 
-> **Current scope:** This repository ships schemas, a validated example corpus, target capability specifications, and a schema/corpus gate (`bash scripts/verify.sh`). It does not yet contain a renderer or evaluator implementation.
+## Find a page by what you want to do
 
-## How this documentation is organized
+| I want to | Read |
+|---|---|
+| write my first requirement file | [Tutorial](tutorials/first-requirement-set.md) |
+| express latency, error-rate and load requirements | [How-to](how-to/express-requirements.md) |
+| pass or fail a Gatling run by the file, also in CI | [How-to](how-to/check-with-gatling.md) |
+| check a file before anyone relies on it | [How-to](how-to/validate-documents.md) |
+| record what a run showed | [How-to](how-to/record-evaluation-results.md) |
+| read and write documents in Go | [How-to](how-to/read-and-write-in-go.md), [Go SDK](../sdk/go/README.md) |
+| build another implementation | [Conformance cases](../conformance/README.md) |
+| know what a field means | [`RequirementSet`](reference/requirement-set.md), [`EvaluationReport`](reference/evaluation-report.md), [units and names](reference/units-and-names.md) |
+| know what a load tool can assert | [Gatling](reference/gatling.md), [JMeter](reference/jmeter.md) |
+| understand why the format exists and why it looks like this | [Explanation](explanation/index.md) |
+| change the format | [Contributing](../CONTRIBUTING.md) |
 
-- **[Tutorials](tutorials/index.md)** — Step-by-step hands-on lessons taking you from an empty YAML file to a validated `RequirementSet`.
-- **[How-to guides](how-to/index.md)** — Goal-oriented recipes for writing `RequirementSet` files, recording `EvaluationReport` results, and validating documents with `jv` and `scripts/verify.sh`.
-- **[Reference](reference/index.md)** — Authoritative field-by-field specifications for `RequirementSet`, `EvaluationReport`, units and metric names, and target capability boundaries for Gatling and JMeter.
-- **[Explanation](explanation/index.md)** — Background on the problem OpenNFR addresses, design trade-offs, vocabulary and vantage-point rules, and format boundaries.
+## Sections
 
-## Supporting resources
+- [Tutorials](tutorials/index.md): a lesson that ends with a working file.
+- [How-to guides](how-to/index.md): steps for one task.
+- [Reference](reference/index.md): every field, unit and target limit.
+- [Explanation](explanation/index.md): the reasons behind the format.
 
-- **[Glossary](../GLOSSARY.md)** — Normative definitions for every format term, with the alternatives that were rejected.
-- **[Examples](../examples/)** — Validated YAML documents covering both `RequirementSet` and `EvaluationReport`.
-- **[Contributing](../CONTRIBUTING.md)** — How to propose vocabulary or schema changes and add examples.
+Also: the [glossary](../GLOSSARY.md) and the [examples](../examples/).

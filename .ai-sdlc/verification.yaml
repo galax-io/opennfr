@@ -15,3 +15,4 @@ install: |
   GOBIN="$HOME/.local/bin" go install github.com/mikefarah/yq/v4@v4.55.1
 verification:
   build: bash scripts/verify.sh
+  test: cd sdk/go && go test -race -shuffle=on ./...
