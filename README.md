@@ -10,9 +10,11 @@ A performance requirement — *"checkout answers within 500 ms and fewer than 5 
 |---|---|
 | **The schemas** | [`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) and [`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json) ([JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/schema)) |
 | **A validated corpus** | [`examples/`](examples/) — validated YAML examples for both `RequirementSet` and `EvaluationReport` |
-| **A validation gate** | `bash scripts/verify.sh` — validates schemas (`jv`), YAML-to-JSON invariants (`yq` + `jq`), predicate identity, report roll-up rules, documentation tables, links, and English text |
+| **A validation gate** | `bash scripts/verify.sh` — validates schemas (`jv`), YAML-to-JSON invariants (`yq` + `jq`), predicate identity, report roll-up rules, conformance cases, documentation tables, links, and English text |
+| **Conformance cases** | [`conformance/`](conformance/README.md) — documents every implementation must accept or refuse alike |
+| **A Go SDK** | [`sdk/go/`](sdk/go/README.md) — reads, checks and writes both documents |
 
-**What does not exist:** nothing renders or evaluates a document in this repository yet. There is no renderer that turns a `RequirementSet` into a load generator's native assertions, and no evaluator or SDK implementation in any language here. You can write a requirement or an evaluation report, validate it, review it, and keep it in version control; you cannot yet execute it from this repository.
+**What does not exist:** nothing renders or evaluates a document in this repository yet. There is no renderer that turns a `RequirementSet` into a load generator's native assertions, no evaluator, and no SDK in a language other than Go. You can write a requirement or an evaluation report, validate it, review it, and keep it in version control; you cannot yet execute it from this repository.
 
 `ideas/` holds ideas — constructs the format does not have. Nothing here links into it.
 
@@ -67,6 +69,8 @@ Start at the **[documentation home](docs/index.md)**:
 | [`GLOSSARY.md`](GLOSSARY.md) | Normative vocabulary and rejected alternatives |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose vocabulary, schema, or example changes |
 | [`examples/`](examples/) | Validated `RequirementSet` and `EvaluationReport` documents |
+| [`conformance/`](conformance/README.md) | Valid and invalid documents shared by the gate and the SDKs |
+| [`sdk/go/`](sdk/go/README.md) | The Go SDK |
 | `ideas/` | Parked proposals not in the format (never linked from docs) |
 
 ## License

@@ -1,0 +1,19 @@
+apiVersion: opennfr.io/v1
+kind: RequirementSet
+metadata:
+  name: probe
+spec:
+  guards:
+    - {aggregation: rate, op: gte, threshold: 200, unit: "{request}/s"}
+  requirements:
+    - name: checkout
+      selector: {loadtest.group.name: [Checkout]}
+      guards:
+        - {name: traversals, aggregation: rate, op: gte, threshold: 5, unit: "{iteration}/s"}
+      criteria:
+        - {aggregation: count, op: gte, threshold: 10, unit: "{iteration}"}
+        - {bad: {error.type: "*"}, aggregation: rate, op: lte, threshold: 5, unit: "%"}
+    - name: status
+      selector: {http.route: /a, retried: true, attempt: 2}
+      criteria:
+        - {metric: loadtest.request.duration, aggregation: p95, op: lte, threshold: 500, unit: ms}

@@ -1,0 +1,4 @@
+[
+  {"code": "bad-format", "path": "/metadata/name"},
+  {"code": "not-allowed-value", "path": "/spec/requirements/0/criteria/0/unit"}
+]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# verify_test.sh — hermetic tests for scripts/verify.sh (ideas/ isolation, docs/ GFM tables and
-# the selector examples).
+# verify_test.sh — hermetic tests for scripts/verify.sh (ideas/ isolation, docs/ GFM tables,
+# the selector examples and the conformance cases).
 #
 # Each case copies the repository into a fresh temporary git repository and runs
 # `bash scripts/verify.sh` against it. Needs jv, mikefarah/yq v4, jq, awk, git.
@@ -24,10 +24,25 @@ bad() {
 }
 check() { if [ "$2" -eq 0 ]; then ok "$1"; else bad "$1" "$3"; fi; }
 
-new_copy() { # name -> prints path to isolated git repo copy
+# Keeps the first case of every conformance folder: the gate runs once for each test here, and
+# only the baseline needs the whole set.
+trim_conformance() { # repo_dir
+  local dir first
+  for dir in "$1"/conformance/{requirementset,evaluationreport}/{valid,invalid}; do
+    first="$(find "$dir" -name '*.yaml' | LC_ALL=C sort | head -1)"
+    find "$dir" -type f ! -name "$(basename "$first" .yaml).*" -delete
+  done
+  for dir in "$1"/conformance/pair/{valid,invalid}; do
+    first="$(find "$dir" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort | head -1)"
+    find "$dir" -mindepth 1 -maxdepth 1 -type d ! -path "$first" -exec rm -rf {} +
+  done
+}
+
+new_copy() { # name, "whole" to keep every conformance case -> prints path to isolated git repo copy
   local d="$tmp/$1"
   mkdir -p "$d"
   tar -C "$repo_root" --exclude=.git -cf - . | tar -C "$d" -xf -
+  [ "${2:-}" = whole ] || trim_conformance "$d"
   (
     cd "$d" || exit 1
     git init -q
@@ -65,7 +80,7 @@ set_tables() { # repo_dir, tables in README.md, tables in docs/tables.md
 echo "verify.sh"
 
 # T1: baseline passes
-d="$(new_copy baseline)"
+d="$(new_copy baseline whole)"
 out="$(run_verify "$d")"
 rc=$?
 check "T1 baseline repository passes verify.sh" "$rc" "rc=$rc: $out"
@@ -366,6 +381,28 @@ swap_line "$d/examples/probe-set.yaml" \
 out="$(run_verify "$d")"
 rc=$?
 check "T31 a report listing a named run guard passes" "$rc" "rc=$rc: $out"
+
+# T32: a valid conformance case the gate rejects fails it
+d="$(new_copy conformance-valid-rejected)"
+sed 's/threshold:/treshold:/' "$d/examples/every-request-is-fast.yaml" >"$d/conformance/requirementset/valid/probe.yaml"
+out="$(run_verify "$d")"
+rc=$?
+check "T32 a rejected valid case fails" "$([ "$rc" -ne 0 ] && grep -q 'requirementset/valid/probe.yaml must be accepted' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T33: an invalid conformance case the gate accepts fails it
+d="$(new_copy conformance-invalid-accepted)"
+cp "$d/examples/every-request-is-fast.yaml" "$d/conformance/requirementset/invalid/probe.yaml"
+cp -R "$(find "$d/conformance/pair/valid" -mindepth 1 -maxdepth 1 -type d | head -1)" "$d/conformance/pair/invalid/probe"
+out="$(run_verify "$d")"
+rc=$?
+check "T33 an accepted invalid case fails" "$([ "$rc" -ne 0 ] && grep -q 'requirementset/invalid/probe.yaml must be rejected' <<<"$out" && grep -q 'pair/invalid/probe must be rejected' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
+
+# T34: a folder with no case fails instead of passing on nothing
+d="$(new_copy conformance-empty)"
+rm -rf "$d/conformance/evaluationreport/valid" "$d/conformance/pair/invalid"
+out="$(run_verify "$d")"
+rc=$?
+check "T34 an empty case folder fails" "$([ "$rc" -ne 0 ] && grep -q 'evaluationreport/valid holds no case' <<<"$out" && grep -q 'pair/invalid holds no case' <<<"$out" && echo 0 || echo 1)" "rc=$rc: $out"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

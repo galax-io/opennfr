@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# verify.sh — lean CI gate for OpenNFR schemas, corpus, published docs tables, ideas/ isolation, and language.
+# verify.sh — lean CI gate for OpenNFR schemas, corpus, conformance cases, published docs tables,
+# ideas/ isolation, and language.
 #
 # Uses standard CLI tools only (jv, mikefarah/yq v4, jq, awk, git) — no Python and no custom
-# application code. Target reach checking (Gatling capability tables) belongs in the upcoming
-# Go SDK rather than duplicated in bash.
+# application code. Target reach (Gatling capability tables) is not checked here: it is not
+# duplicated in bash.
 #
 # Usage: bash scripts/verify.sh
 
@@ -177,6 +178,14 @@ check_yaml_json_invariants() {
     printf 'invalid or empty YAML\n'
     return 1
   fi
+  if ! cnt="$(yq eval-all '[.] | length' "$f" 2>/dev/null)" || [ "$cnt" != "1" ]; then
+    printf 'a file holds exactly one document\n'
+    return 1
+  fi
+  if ! cnt="$(yq '[.. | select(kind == "map") | keys | select(length != (. | unique | length))] | length' "$f" 2>/dev/null)" || [ "$cnt" != "0" ]; then
+    printf 'duplicate mapping key\n'
+    return 1
+  fi
   if ! cnt="$(yq '[.. | anchor | select(. != "")] + [.. | select(kind == "map") | keys | .[] | anchor | select(. != "")] | length' "$f" 2>/dev/null)" || [ "$cnt" != "0" ]; then
     printf 'YAML anchors are forbidden\n'
     return 1
@@ -239,6 +248,8 @@ yaml_reject_case "inf" 'n: .inf\n'
 yaml_reject_case "neg-inf" 'n: -.inf\n'
 yaml_reject_case "non-string-key" '1: a\n'
 yaml_reject_case "quoted-merge-key" '"<<": "val"\n'
+yaml_reject_case "multiple-documents" 'a: 1\n---\nb: 2\n'
+yaml_reject_case "duplicate-key" 'a: {x: 1, x: 2}\n'
 
 shopt -s nullglob
 examples=(examples/*.yaml)
@@ -254,7 +265,7 @@ else
     fi
   done
 fi
-section_ok "YAML->JSON selftest (1 clean + 10 forbidden cases) and ${#examples[@]} example(s) passed"
+section_ok "YAML->JSON selftest (1 clean + 12 forbidden cases) and ${#examples[@]} example(s) passed"
 
 # ---------------------------------------------------------------------------
 section "Semantic checker self-tests"
@@ -367,6 +378,16 @@ section "Examples validate against the schemas"
 jv "$REQ_SCHEMA" >/dev/null || bad "$REQ_SCHEMA failed to compile"
 jv "$REPORT_SCHEMA" >/dev/null || bad "$REPORT_SCHEMA failed to compile"
 
+# index_reqset <index.json> <set-as-json> — adds the set to the index the cross-document checks read.
+index_reqset() {
+  local index="$1" doc="$2" updated=""
+  if ! updated="$(jq --argjson doc "$doc" '.[$doc.metadata.name] = {requirements: [($doc.spec.requirements // [])[].name], runGuards: [($doc.spec.guards // [])[] | .name // .aggregation], ambiguous: has($doc.metadata.name)}' "$index" 2>&1)"; then
+    printf '%s\n' "$updated"
+    return 1
+  fi
+  printf '%s\n' "$updated" >"$index"
+}
+
 printf '{}' >"$tmp/reqsets.json"
 for f in "${examples[@]}"; do
   if ! ex_json="$(yq -o=json "$f" 2>&1)"; then
@@ -378,11 +399,10 @@ for f in "${examples[@]}"; do
     continue
   fi
   if [ "$kind" = "RequirementSet" ]; then
-    if ! updated="$(jq --argjson doc "$ex_json" '.[$doc.metadata.name] = {requirements: [($doc.spec.requirements // [])[].name], runGuards: [($doc.spec.guards // [])[] | .name // .aggregation], ambiguous: has($doc.metadata.name)}' "$tmp/reqsets.json" 2>&1)"; then
-      bad "$f: jq failed indexing RequirementSet: $updated"
+    if ! indexed="$(index_reqset "$tmp/reqsets.json" "$ex_json")"; then
+      bad "$f: jq failed indexing RequirementSet: $indexed"
       continue
     fi
-    printf '%s\n' "$updated" >"$tmp/reqsets.json"
   fi
 done
 
@@ -807,6 +827,98 @@ rep_reject "fail pathResult without actualValue" 'del(.spec.requirements[1].crit
 if [ "$fail" -eq "$rep_fail_before" ]; then
   ok "EvaluationReport: 8 positive cases accepted, $rep_probes closures still reject"
 fi
+
+# ---------------------------------------------------------------------------
+section "Conformance cases are accepted and rejected as their folder says"
+
+# document_problem <file> <kind> <sets-index.json> — prints why the gate rejects the document, nothing when it
+# accepts it. It applies to a document what the sections above apply to the examples.
+document_problem() {
+  local f="$1" kind="$2" sets="$3"
+  local why="" json="" got="" schema="" errs=""
+  if ! why="$(check_yaml_json_invariants "$f")"; then
+    printf '%s' "$why"
+    return
+  fi
+  if ! json="$(yq -o=json "$f" 2>/dev/null)"; then
+    printf 'yq JSON conversion failed'
+    return
+  fi
+  got="$(printf '%s\n' "$json" | jq -r '.kind // empty')"
+  if [ "$got" != "$kind" ]; then
+    printf 'kind is %s, not %s' "$got" "$kind"
+    return
+  fi
+  if [ "$kind" = "RequirementSet" ]; then schema="$REQ_SCHEMA"; else schema="$REPORT_SCHEMA"; fi
+  if ! jv -q "$schema" "$f" >/dev/null 2>&1; then
+    printf 'fails %s' "$schema"
+    return
+  fi
+  if [ "$kind" = "RequirementSet" ]; then
+    errs="$(printf '%s\n' "$json" | jq -r "$JQ_IDENTITY"' doc_identity.errs | join("; ")')" || errs="identity jq failed"
+  else
+    errs="$(printf '%s\n' "$json" | jq -r --slurpfile rs "$sets" "$JQ_REPORT"' (doc_report_errors + cross_doc_errors($rs[0])) | join("; ")')" || errs="report jq failed"
+  fi
+  printf '%s' "$errs"
+}
+
+# pair_problem <case-dir> — prints why the gate rejects the pair, nothing when it accepts it.
+pair_problem() {
+  local dir="$1"
+  local why="" json=""
+  why="$(document_problem "$dir/set.yaml" RequirementSet "$tmp/no-sets.json")"
+  if [ -n "$why" ]; then
+    printf 'set.yaml: %s' "$why"
+    return
+  fi
+  printf '{}' >"$tmp/pair-sets.json"
+  json="$(yq -o=json "$dir/set.yaml")"
+  if ! why="$(index_reqset "$tmp/pair-sets.json" "$json")"; then
+    printf 'set.yaml: %s' "$why"
+    return
+  fi
+  why="$(document_problem "$dir/report.yaml" EvaluationReport "$tmp/pair-sets.json")"
+  if [ -z "$why" ] && [ "$(yq '.spec.requirementSet.name' "$dir/report.yaml")" != "$(yq '.metadata.name' "$dir/set.yaml")" ]; then
+    why="report names another requirement set"
+  fi
+  printf '%s' "$why"
+}
+
+# judge <verdict> <label> <problem>
+judge() {
+  local verdict="$1" label="$2" problem="$3"
+  conf_cases=$((conf_cases + 1))
+  if [ "$verdict" = "valid" ] && [ -n "$problem" ]; then
+    bad "$label must be accepted: $problem"
+  elif [ "$verdict" = "invalid" ] && [ -z "$problem" ]; then
+    bad "$label must be rejected"
+  fi
+}
+
+printf '{}' >"$tmp/no-sets.json"
+conf_cases=0
+for verdict in valid invalid; do
+  for pair in "RequirementSet:requirementset" "EvaluationReport:evaluationreport"; do
+    kind="${pair%%:*}"
+    dir="conformance/${pair#*:}/$verdict"
+    seen=0
+    for f in "$dir"/*.yaml "$dir"/*.json; do
+      case "$f" in *.errors.json) continue ;; esac
+      [ -f "$f" ] || continue
+      seen=$((seen + 1))
+      judge "$verdict" "$f" "$(document_problem "$f" "$kind" "$tmp/no-sets.json")"
+    done
+    [ "$seen" -gt 0 ] || bad "$dir holds no case"
+  done
+  seen=0
+  for dir in conformance/pair/"$verdict"/*/; do
+    [ -d "$dir" ] || continue
+    seen=$((seen + 1))
+    judge "$verdict" "${dir%/}" "$(pair_problem "${dir%/}")"
+  done
+  [ "$seen" -gt 0 ] || bad "conformance/pair/$verdict holds no case"
+done
+section_ok "$conf_cases conformance case(s) judged as their folder says"
 
 # ---------------------------------------------------------------------------
 section "Published docs tables are well-formed GFM"

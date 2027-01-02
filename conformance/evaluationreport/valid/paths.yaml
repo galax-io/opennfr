@@ -1,0 +1,19 @@
+apiVersion: opennfr.io/v1
+kind: EvaluationReport
+metadata:
+  name: probe-report
+spec:
+  requirementSet:
+    name: probe
+  evaluator: {name: example-evaluator, version: "1.0.0"}
+  run:
+    attributes:
+      service.name: checkout
+      attempt: 2
+      retried: false
+  outcome: fail
+  requirements:
+    - name: checkout
+      outcome: fail
+      criteria:
+        - {predicateId: p95, op: lte, threshold: 500, unit: "ms", paths: [{path: [a], actualValue: 640, outcome: fail, reason: threshold-not-met}, {path: [b], actualValue: 100, outcome: pass}], outcome: fail, reason: threshold-not-met}

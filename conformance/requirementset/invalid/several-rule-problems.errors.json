@@ -1,0 +1,4 @@
+[
+  {"code": "guard-taken", "path": "/spec/requirements/0/guards/0"},
+  {"code": "duplicate-predicate", "path": "/spec/requirements/0/criteria/1"}
+]
