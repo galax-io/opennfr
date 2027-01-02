@@ -4,19 +4,16 @@ Validate `RequirementSet` and `EvaluationReport` documents before committing or 
 
 ## Prerequisites
 
-Install the tools required by the repository gate:
+- [`jv`](https://github.com/santhosh-tekuri/jsonschema), a JSON Schema validator that reads YAML and JSON: `go install github.com/santhosh-tekuri/jsonschema/cmd/jv@v0.7.0`
 
-- [`jv`](https://github.com/santhosh-tekuri/jsonschema) (`santhosh-tekuri/jsonschema/cmd/jv`) for JSON Schema Draft 2020-12 validation
-- [`yq`](https://github.com/mikefarah/yq) (`mikefarah/yq` v4) for YAML-to-JSON conversion
-- `jq`, `awk`, `git`, and `base64`
+## Validate a document with `jv`
 
-## Validate a standalone document with `jv`
-
-When you only have the schema file and your YAML document, pass the matching schema to `jv`:
+Pass the schema of your kind of document, taken from a release, and then the document:
 
 ```bash
-jv schema/opennfr.io/v1/requirementset.schema.json my-requirements.yaml
-jv schema/opennfr.io/v1/evaluationreport.schema.json my-report.yaml
+BASE=https://raw.githubusercontent.com/galax-io/opennfr/v0.20.0/schema/opennfr.io/v1
+jv "$BASE/requirementset.schema.json" my-requirements.yaml
+jv "$BASE/evaluationreport.schema.json" my-report.yaml
 ```
 
 `jv` exits non-zero when validation fails. Look up common `jv` error messages in [the `RequirementSet` reference](../reference/requirement-set.md#schema-validation-messages-jv).
@@ -31,18 +28,6 @@ If you write YAML documents, keep them strictly representable in JSON so schema 
 - Do not use `.nan`, `.inf`, or `-.inf` floats.
 - Quote numeric mapping keys (for example `"200"` instead of `200`).
 
-## Run the full repository gate
+## Check the rules a schema cannot express
 
-When working inside a clone of the OpenNFR repository, run:
-
-```bash
-bash scripts/verify.sh
-```
-
-`scripts/verify.sh` checks:
-
-1. YAML-to-JSON invariants on every file in `examples/`.
-2. JSON Schema validation of all `examples/` against `RequirementSet` and `EvaluationReport`.
-3. Predicate identity uniqueness (`name // aggregation`) inside `RequirementSet` documents, run guards included.
-4. Roll-up, guard propagation, and cross-document `RequirementSet` consistency (requirement names and run guards) on `EvaluationReport` documents.
-5. Table formatting, markdown links, `ideas/` isolation, and English-only text across documentation.
+A schema check alone accepts a document with two predicates of one identity, or a report whose outcomes do not roll up. The [Go SDK](read-and-write-in-go.md) checks these, and whether a report belongs to its set. [What is checked](../../sdk/go/README.md#checks) lists the rules.

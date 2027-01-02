@@ -2,21 +2,7 @@
 
 **One format for load testing requirements and post-run evaluation results, written once and naming no tool.**
 
-A performance requirement — *"checkout answers within 500 ms and fewer than 5 % of its requests fail"* — outlives every tool that ever checks it. OpenNFR captures requirements (`RequirementSet`) and post-run evaluation results (`EvaluationReport`) in JSON Schema Draft 2020-12 documents built on OpenTelemetry vocabulary and explicit `loadtest.*` extensions.
-
-## What exists
-
-| Artifact | Purpose |
-|---|---|
-| **The schemas** | [`schema/opennfr.io/v1/requirementset.schema.json`](schema/opennfr.io/v1/requirementset.schema.json) and [`schema/opennfr.io/v1/evaluationreport.schema.json`](schema/opennfr.io/v1/evaluationreport.schema.json) ([JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12/schema)) |
-| **A validated corpus** | [`examples/`](examples/) — validated YAML examples for both `RequirementSet` and `EvaluationReport` |
-| **A validation gate** | `bash scripts/verify.sh` — validates schemas (`jv`), YAML-to-JSON invariants (`yq` + `jq`), predicate identity, report roll-up rules, conformance cases, documentation tables, links, and English text |
-| **Conformance cases** | [`conformance/`](conformance/README.md) — documents every implementation must accept or refuse alike |
-| **A Go SDK** | [`sdk/go/`](sdk/go/README.md) — reads, checks and writes both documents |
-
-**What does not exist:** nothing renders or evaluates a document in this repository yet. There is no renderer that turns a `RequirementSet` into a load generator's native assertions, no evaluator, and no SDK in a language other than Go. You can write a requirement or an evaluation report, validate it, review it, and keep it in version control; you cannot yet execute it from this repository.
-
-`ideas/` holds ideas — constructs the format does not have. Nothing here links into it.
+*"Checkout answers within 500 ms and fewer than 5 % of its requests fail"* is a requirement that outlives every tool that checks it. OpenNFR writes it down once, as a `RequirementSet`, and records what a run showed as an `EvaluationReport`. Both are YAML or JSON documents with a JSON Schema ([Draft 2020-12](https://json-schema.org/draft/2020-12/schema)), built on OpenTelemetry names and a few `loadtest.*` ones.
 
 ## Quick look
 
@@ -44,34 +30,33 @@ spec:
 
 Read it as one sentence: *of the ungrouped requests recorded as `POST /checkout`, the 95th percentile of `loadtest.request.duration` must be at most 500 ms.* No tool is named anywhere in the document.
 
-Validate documents standalone with [`jv`](https://github.com/santhosh-tekuri/jsonschema) or run the repository gate:
+## What works today
 
-```bash
-jv schema/opennfr.io/v1/requirementset.schema.json examples/one-request-is-fast.yaml
-jv schema/opennfr.io/v1/evaluationreport.schema.json examples/nightly-soak-report.yaml
-bash scripts/verify.sh
-```
+| You want to | Today |
+|---|---|
+| write requirements and check the file | the [schemas](schema/opennfr.io/v1/) and `jv`: [tutorial](docs/tutorials/first-requirement-set.md) |
+| pass or fail a Gatling run by the file | [`gatling-picatinny`](docs/how-to/check-with-gatling.md), outside this repository, experimental |
+| read, check and write documents in code | the [Go SDK](sdk/go/README.md) |
+| record what a run showed | the `EvaluationReport` format; [you compute the numbers](docs/how-to/record-evaluation-results.md) |
+
+Nothing in this repository runs a load test or computes a result, and Go is the only language with an SDK.
 
 ## Documentation
 
-Start at the **[documentation home](docs/index.md)**:
-
-- **[Tutorials](docs/tutorials/index.md)** — Step-by-step lesson taking you from an empty YAML file to a validated `RequirementSet` with a guard and criteria.
-- **[How-to guides](docs/how-to/index.md)** — Goal-oriented recipes for writing `RequirementSet` requirements, recording `EvaluationReport` results, and validating YAML documents.
-- **[Reference](docs/reference/index.md)** — Complete field specifications for `RequirementSet` and `EvaluationReport`, the closed `unit` and canonical metric tables, and target capability descriptions for Gatling and JMeter.
-- **[Explanation](docs/explanation/index.md)** — Design rationale, comparison against surveyed formats, vantage-point and vocabulary rules, and current format boundaries.
+The [documentation home](docs/index.md) lists the pages by what you want to do.
 
 ## Repository map
 
 | Resource | Role |
 |---|---|
-| [`docs/index.md`](docs/index.md) | Full user documentation |
-| [`GLOSSARY.md`](GLOSSARY.md) | Normative vocabulary and rejected alternatives |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose vocabulary, schema, or example changes |
+| [`schema/`](schema/) | The JSON Schemas, which decide what a document may contain |
+| [`docs/`](docs/index.md) | Tutorial, how-to guides, reference and explanation |
 | [`examples/`](examples/) | Validated `RequirementSet` and `EvaluationReport` documents |
-| [`conformance/`](conformance/README.md) | Valid and invalid documents shared by the gate and the SDKs |
+| [`conformance/`](conformance/README.md) | Documents every implementation must accept or refuse alike |
 | [`sdk/go/`](sdk/go/README.md) | The Go SDK |
-| `ideas/` | Parked proposals not in the format (never linked from docs) |
+| [`GLOSSARY.md`](GLOSSARY.md) | The terms, each with the rejected alternative |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose a change and run the checks |
+| `ideas/` | Proposals that are not in the format |
 
 ## License
 

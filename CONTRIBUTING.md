@@ -37,7 +37,9 @@ downstream consumer breaks on.
    new construct, say what case the format cannot express today.
 2. Branch from `main`. One concern per pull request — a change to the format and a tidy-up of the
    prose are two.
-3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), and `jq`.
+3. `bash scripts/verify.sh` must pass. It needs `jv`, `yq` (mikefarah/yq v4), `jq`, `awk`, `git` and `base64`,
+   and checks the examples, the [conformance cases](conformance/README.md), the schemas, and the tables, links
+   and English text of the documentation. A change to the rules also needs `go test ./...` in `sdk/go/`.
    When you change a script or a hook, run its suite too: `bash scripts/<name>_test.sh`. Turn the
    hooks on once per clone: `brew install lefthook shfmt`, then `scripts/install-hooks.sh`.
 4. Open the pull request against `main` and link the issue it closes.
@@ -47,7 +49,7 @@ downstream consumer breaks on.
 An example must be a **case** — a question somebody actually has — not a listing of available
 fields. A `RequirementSet` example must also be runnable: every predicate has to be assertable by
 a real load generator, which today means Gatling. [Gatling Target Reference](docs/reference/gatling.md) says what Gatling can
-reach (automated target-reach checks move to the Go SDK rather than `scripts/verify.sh`). An
+reach (nothing checks this automatically). An
 `EvaluationReport` example shows a realistic post-run evaluation produced against a
 `RequirementSet`.
 

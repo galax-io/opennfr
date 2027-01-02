@@ -228,5 +228,5 @@ A predicate's identity is `name` if set, otherwise `aggregation`. Within a singl
 - A numerator that disagrees with the requirement's selector on an attribute, which is empty by construction.
 - Whether a `metric` or `selector` attribute name exists in OpenTelemetry or in any target.
 - Whether a numeric `threshold` is domain-sensible (for example, negative values validate).
-- Uniqueness of predicate identities (`name // aggregation`) within `criteria` or `guards`, and between `guards` and `spec.guards` (enforced by `bash scripts/verify.sh`).
+- Uniqueness of predicate identities (`name // aggregation`) within `criteria` or `guards`, and between `guards` and `spec.guards` (enforced by `bash scripts/verify.sh` and the [Go SDK](../../sdk/go/README.md)).
 - Runtime execution or target reachability.

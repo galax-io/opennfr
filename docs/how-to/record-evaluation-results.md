@@ -2,7 +2,7 @@
 
 Produce an `EvaluationReport` YAML document when an external evaluator computes statistics from decoded run measurements (for example, a JMeter JTL file, `jmeter-java-dsl` `TestPlanStats`, or Gatling `simulation.log`) against a `RequirementSet`.
 
-> OpenNFR defines the schema and validation rules for `EvaluationReport`, and does not yet include an evaluator implementation in this repository.
+> OpenNFR defines the format of `EvaluationReport` and its rules. Nothing in this repository computes the numbers: your evaluator does.
 
 ## Identify the source `RequirementSet`, run, and evaluator
 
@@ -69,4 +69,4 @@ List every run guard of the source set (`spec.guards`) in the `guards` of each r
 2. **If a guard is `not-assertable` (and none failed):** do not mark any criterion or `paths[]` entry as `pass`; roll the requirement up to `fail` if any criterion failed, otherwise `not-assertable`.
 3. **Otherwise:** roll up `paths[]` -> `predicateResult.outcome` -> `requirementResult.outcome` -> `spec.outcome` using precedence `fail > not-assertable > pass`.
 
-See [the `EvaluationReport` reference](../reference/evaluation-report.md) for exact field constraints, [`examples/nightly-soak-report.yaml`](../../examples/nightly-soak-report.yaml) for a complete valid report, and [How to validate OpenNFR documents](validate-documents.md) to verify your output.
+See [the `EvaluationReport` reference](../reference/evaluation-report.md) for exact field constraints, [`examples/nightly-soak-report.yaml`](../../examples/nightly-soak-report.yaml) for a complete valid report, and [How to validate OpenNFR documents](validate-documents.md) to verify your output. In Go, [check the report against its set](read-and-write-in-go.md#check-a-report-against-its-set).
