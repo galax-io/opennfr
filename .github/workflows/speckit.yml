@@ -15,6 +15,6 @@ permissions:
 
 jobs:
   speckit:
-    uses: galax-io/.github/.github/workflows/reusable-speckit.yml@077f46e1b3a85100b6748e0d5d191324513923e8 # v0.6.0
+    uses: galax-io/.github/.github/workflows/reusable-speckit.yml@2a8fb408aa0dbb6cda1503e4ffa99e43467359ce # v0.7.0
     with:
       runner: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
